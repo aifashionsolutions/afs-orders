@@ -110,12 +110,39 @@ function enter(name, code) {
     showForm(clientName);
 }
 
+function setRemaining(value) {
+    var badge = el('remaining');
+    if (typeof value !== 'number') { badge.hidden = true; return; }
+    badge.hidden = false;
+    badge.textContent = value > 0 ? 'باقي لك ' + value : 'رصيدك خلص';
+}
+
 function signIn() {
     var name = norm(el('in-name').value);
     var code = norm(el('in-code').value);
-    if (!name || !code) { el('login-error').hidden = false; return; }
-    // العملاء في الشيت: الجسر هو اللي بيرفض الكود الغلط وقت الإرسال، فالدخول هنا بيسجّل الاسم والكود بس.
-    if (ORDER_ENDPOINT) { enter(name, code); return; }
+    if (!code) { el('login-error').hidden = false; return; }
+    if (ORDER_ENDPOINT) {
+        el('login-error').hidden = true;
+        el('btn-login').disabled = true;
+        fetch(ORDER_ENDPOINT + '?login=1&code=' + encodeURIComponent(code))
+            .then(function (response) { return response.json(); })
+            .then(function (json) {
+                el('btn-login').disabled = false;
+                if (!json || json.ok === false) {
+                    el('login-error').textContent = 'الكود غير معروف أو الحساب موقوف.';
+                    el('login-error').hidden = false;
+                    return;
+                }
+                enter(norm(json.client || name || 'العميل'), code);
+                setRemaining(typeof json.remaining === 'number' ? json.remaining : null);
+            })
+            .catch(function () {
+                el('btn-login').disabled = false;
+                el('login-error').textContent = 'مش قادر أوصل للسيرفر. جرّب تاني.';
+                el('login-error').hidden = false;
+            });
+        return;
+    }
 
     var localFallback = function () {
         var match = null;
@@ -136,6 +163,7 @@ function signOut() {
     el('login-error').hidden = true;
     el('order-wrap').hidden = true;
     setStatus('');
+    setRemaining(null);
     orderId = '';
     clientName = '';
     clientCode = '';
@@ -225,11 +253,16 @@ function verify(id, code, tries) {
 
 function handleCheck(json) {
     var text = errorText(json);
+    if (json && json.ok === false) {
+        if (isAuthError(text)) { setStatus('الكود غير معروف.', 'bad'); return; }
+        if (json.reason === 'quota' || text.indexOf('quota') !== -1) { setStatus('رصيدك خلص.', 'bad'); setRemaining(0); return; }
+    }
     if (json && json.found === false) {
-        setStatus('الطلب ما اتسجلش. اتأكد من الكود أو جرّب تاني.', 'bad');
+        setStatus('ما وصلناش الطلب لسه. جرّب تحديث بعد شوية.', 'bad');
         el('btn-retry').hidden = false;
         return;
     }
+    if (json && json.reason === 'quota') { setStatus('رصيدك خلص.', 'bad'); setRemaining(0); return; }
     if (json && json.ok === false) {
         if (isAuthError(text)) { setStatus('الكود غلط. كلّم المصور.', 'bad'); return; }
         if (isOutOfBalance(text, json)) { setStatus('رصيدك خلص.', 'bad'); return; }
@@ -238,6 +271,7 @@ function handleCheck(json) {
         return;
     }
     if (typeof json.remaining === 'number') {
+        setRemaining(json.remaining);
         setStatus(json.remaining > 0 ? 'تم الإرسال — باقي لك ' + json.remaining : 'تم الإرسال — رصيدك خلص', json.remaining > 0 ? 'good' : 'bad');
     } else {
         setStatus('تم الإرسال', 'good');
