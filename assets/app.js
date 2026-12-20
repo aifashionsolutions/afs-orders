@@ -89,7 +89,7 @@ function showLogin() {
     el('login-screen').hidden = false;
     el('form-screen').hidden = true;
     el('fact').textContent = 'طلب تصوير طقم · دخول العميل';
-    el('intro').textContent = 'اكتب اسمك والكود اللي وصلك من المصور، وبعدها الفورم هيفتح لك.';
+    el('intro').textContent = 'اكتب الكود اللي وصلك من المصور، وبعده يفتح الفورم.';
     el('client-label').textContent = '';
 }
 
@@ -118,7 +118,6 @@ function setRemaining(value) {
 }
 
 function signIn() {
-    var name = norm(el('in-name').value);
     var code = norm(el('in-code').value);
     if (!code) { el('login-error').hidden = false; return; }
     if (ORDER_ENDPOINT) {
@@ -133,7 +132,7 @@ function signIn() {
                     el('login-error').hidden = false;
                     return;
                 }
-                enter(norm(json.client || name || 'العميل'), code);
+                enter(norm(json.client || 'العميل'), code);
                 setRemaining(typeof json.remaining === 'number' ? json.remaining : null);
             })
             .catch(function () {
@@ -157,7 +156,6 @@ function signIn() {
 
 function signOut() {
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-    el('in-name').value = '';
     el('in-code').value = '';
     el('login-error').hidden = false;
     el('login-error').hidden = true;
