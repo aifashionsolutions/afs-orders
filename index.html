@@ -65,12 +65,26 @@
 
     <h2 class="group-title">التصوير</h2>
     <p class="label">اللوكيشن</p>
-    <div class="chips" id="loc-chips">
-      <button class="chip" type="button" data-loc="رقم واحد" data-sub="استوديو الجبس">رقم واحد</button>
-      <button class="chip" type="button" data-loc="رقم اثنين" data-sub="مكعبات البلوط">رقم اثنين</button>
-      <button class="chip" type="button" data-loc="رقم ثلاثه" data-sub="استوديو الحبال">رقم ثلاثه</button>
-      <button class="chip" type="button" data-loc="رقم أربعه" data-sub="فيات 500 وردي">رقم أربعه</button>
-      <button class="chip on" type="button" data-loc="غير محدد" data-sub="اختارها المصور">غير محدد</button>
+    <div class="locs" id="loc-chips">
+      <button class="chip loc" type="button" data-loc="رقم واحد" data-sub="استوديو الجبس" aria-pressed="false">
+        <img src="assets/locations/loc-1.jpg" alt="لوكيشن رقم واحد — استوديو الجبس" width="640" height="853" loading="lazy" decoding="async">
+        <span class="loc-name">رقم واحد</span>
+      </button>
+      <button class="chip loc" type="button" data-loc="رقم اثنين" data-sub="مكعبات البلوط" aria-pressed="false">
+        <img src="assets/locations/loc-2.jpg" alt="لوكيشن رقم اثنين — مكعبات البلوط" width="640" height="953" loading="lazy" decoding="async">
+        <span class="loc-name">رقم اثنين</span>
+      </button>
+      <button class="chip loc" type="button" data-loc="رقم ثلاثه" data-sub="استوديو الحبال" aria-pressed="false">
+        <img src="assets/locations/loc-3.jpg" alt="لوكيشن رقم ثلاثه — استوديو الحبال" width="640" height="960" loading="lazy" decoding="async">
+        <span class="loc-name">رقم ثلاثه</span>
+      </button>
+      <button class="chip loc" type="button" data-loc="رقم أربعه" data-sub="فيات 500 وردي" aria-pressed="false">
+        <img src="assets/locations/loc-4.jpg" alt="لوكيشن رقم أربعه — فيات 500 وردي" width="560" height="840" loading="lazy" decoding="async">
+        <span class="loc-name">رقم أربعه</span>
+      </button>
+      <button class="chip loc loc-none on" type="button" data-loc="غير محدد" data-sub="اختارها المصور" aria-pressed="true">
+        <span class="loc-name">غير محدد — اختارها المصور</span>
+      </button>
     </div>
     <p class="caption" id="loc-sub">اختارها المصور</p>
 
@@ -78,23 +92,16 @@
     <div class="posters" id="tpl-chips">
       <div class="poster on" data-tpl="بوستر رقم واحد" data-full="بوستر رقم واحد (A4)">
         <button class="poster-btn" type="button" aria-pressed="true">
-          <img src="assets/posters/mock-1.jpg" alt="بوستر رقم واحد" loading="lazy">
+          <img src="assets/posters/tpl-1.jpg" alt="بوستر رقم واحد" width="400" height="566" loading="lazy" decoding="async">
         </button>
         <span class="poster-name">بوستر رقم واحد</span>
         <button class="poster-zoom" type="button">تكبير</button>
       </div>
-      <div class="poster" data-tpl="قالب 4 صور متراكب" data-full="قالب 4 صور متراكب (A4 Full-Bleed)">
+      <div class="poster" data-tpl="بوستر رقم اثنين" data-full="بوستر رقم اثنين (A4)">
         <button class="poster-btn" type="button" aria-pressed="false">
-          <img src="assets/posters/mock-2.jpg" alt="قالب 4 صور متراكب" loading="lazy">
+          <img src="assets/posters/tpl-2.jpg" alt="بوستر رقم اثنين" width="400" height="566" loading="lazy" decoding="async">
         </button>
-        <span class="poster-name">قالب 4 صور متراكب</span>
-        <button class="poster-zoom" type="button">تكبير</button>
-      </div>
-      <div class="poster" data-tpl="قالب 3 صور (ظهر بارز)" data-full="قالب 3 صور (ظهر بارز بدون ماكرو)">
-        <button class="poster-btn" type="button" aria-pressed="false">
-          <img src="assets/posters/mock-3.jpg" alt="قالب 3 صور (ظهر بارز)" loading="lazy">
-        </button>
-        <span class="poster-name">قالب 3 صور (ظهر بارز)</span>
+        <span class="poster-name">بوستر رقم اثنين</span>
         <button class="poster-zoom" type="button">تكبير</button>
       </div>
     </div>

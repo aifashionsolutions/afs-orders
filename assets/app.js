@@ -583,6 +583,15 @@ el('in-photos').addEventListener('change', function (event) {
     event.target.value = '';
 });
 
+Array.prototype.forEach.call(document.querySelectorAll('#loc-chips img, #tpl-chips img'), function (img) {
+    function failed() {
+        var host = img.closest('.chip, .poster');
+        if (host) { host.classList.add('img-failed'); }
+    }
+    if (img.complete && img.naturalWidth === 0) { failed(); }
+    img.addEventListener('error', failed);
+});
+
 renderChips();
 renderShots();
 var saved = null;
