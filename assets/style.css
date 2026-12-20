@@ -1,19 +1,39 @@
-:root {
-    --navy: #0b1f3a;
-    --gold: #c9a24b;
-    --ink: #0b1f3a;
-    --ink-2: rgba(11, 31, 58, 0.72);
-    --hairline: rgba(11, 31, 58, 0.12);
-    --page: #fdfcfb;
-    --card: #ffffff;
-    --cream: #f7f4ec;
+@font-face {
+    font-family: 'Cairo';
+    src: url('fonts/cairo.woff2') format('woff2');
+    font-weight: 200 900;
+    font-style: normal;
+    font-display: swap;
 }
+
+/* هوية Ai Fashion Solutions — الألوان مستخرجة من اللوجو نفسه. */
+:root {
+    --brand-navy: #051F3A;
+    --brand-navy-2: #0E2C4C;
+    --brand-gold: #DCC284;
+    --brand-gold-2: #AF824B;
+    --brand-cream: #EAE6C1;
+    --brand-cream-2: #F7F3E8;
+    --brand-ink: #051F3A;
+    --brand-ink-2: #4A5B70;
+    --brand-line: rgba(5, 31, 58, 0.12);
+
+    --navy: var(--brand-navy);
+    --gold: var(--brand-gold);
+    --ink: var(--brand-navy);
+    --ink-2: var(--brand-ink-2);
+    --hairline: var(--brand-line);
+    --page: var(--brand-cream-2);
+    --card: #ffffff;
+    --cream: var(--brand-cream);
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
     background: var(--page);
     color: var(--ink);
-    font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, "Helvetica Neue", Arial, sans-serif;
+    font-family: 'Cairo', -apple-system, "Helvetica Neue", Arial, sans-serif;
     font-size: 14px;
     line-height: 1.7;
     padding: 16px 12px 32px;
@@ -28,14 +48,14 @@ body {
 }
 .head { text-align: right; }
 .brand {
-    font-size: 26px; font-weight: 700; letter-spacing: 0.4px;
+    font-size: 28px; font-weight: 800; letter-spacing: 0.2px;
     margin: 0 0 4px; color: var(--navy); direction: ltr; text-align: right;
 }
 .fact { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
 .intro { margin: 0; font-size: 13px; color: var(--ink-2); }
 .rule { height: 2px; border-radius: 2px; margin: 14px 0 6px; background: linear-gradient(90deg, var(--navy), var(--gold)); }
-.group-title { font-size: 19px; margin: 18px 0 8px; font-weight: 600; }
-.label { font-size: 13px; font-weight: 600; margin: 12px 0 6px; display: block; }
+.group-title { font-size: 19px; margin: 20px 0 8px; font-weight: 700; line-height: 1.35; }
+.label { font-size: 13px; font-weight: 700; margin: 12px 0 6px; display: block; }
 .hint { font-size: 11px; font-weight: 400; color: var(--ink-2); }
 .field { display: block; }
 input[type="text"], textarea {
@@ -85,3 +105,46 @@ input:focus, textarea:focus, button:focus-visible { outline: 2px solid rgba(201,
     .brand { font-size: 30px; }
     .order { font-size: 15px; }
 }
+
+/* صور الطقم */
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 8px 0 10px; }
+.shots:empty { display: none; }
+.shot { margin: 0; border: 1px solid #e3e0d8; border-radius: 12px; padding: 6px; text-align: center; background: #fff; }
+.shot img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; }
+.shot figcaption { font-size: 11px; color: #6b6a66; margin: 5px 0 4px; }
+.shot button { font: inherit; font-size: 12px; background: none; border: 0; color: #0B1F3A; text-decoration: underline; cursor: pointer; padding: 2px 4px; }
+
+/* تسلسل بصري أوضح + أرقام لاتينية واضحة */
+h1, h2, h3 { letter-spacing: 0; }
+.nums, .of-order, .order { font-variant-numeric: lining-nums tabular-nums; }
+.shot img, .shots img { background: var(--brand-sand); }
+@media (min-width: 768px) { .brand { font-size: 34px; } }
+
+/* اللوجو */
+.logo {
+    display: block; width: 72px; height: 72px; border-radius: 50%;
+    object-fit: cover; border: 1px solid var(--brand-gold);
+    background: var(--brand-navy); margin: 0 0 10px auto;
+}
+.btn.primary { background: var(--brand-navy); color: var(--brand-cream-2); }
+.btn.primary:disabled { opacity: 0.5; }
+.chip.on { border-color: var(--brand-gold); box-shadow: inset 0 0 0 1px var(--brand-gold); background: #FBF6E9; color: var(--brand-navy); }
+.status.good { background: rgba(5, 31, 58, 0.06); color: var(--brand-navy); border: 1px solid var(--brand-gold); }
+.status.bad { background: rgba(201, 95, 91, 0.12); color: #9E3A37; }
+.status.wait { background: rgba(5, 31, 58, 0.06); color: var(--brand-ink-2); }
+.order { background: var(--brand-navy); color: var(--brand-cream-2); border: 1px solid var(--brand-gold); }
+.remaining { background: rgba(220, 194, 132, 0.28); color: #6E4F12; }
+
+/* كروت قوالب البوستر */
+.posters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 6px; }
+@media (min-width: 700px) { .posters { grid-template-columns: repeat(3, minmax(0, 230px)); justify-content: start; } }
+.poster { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--brand-line); border-radius: 12px; padding: 6px; background: #fff; }
+.poster.on { border-color: var(--brand-gold); box-shadow: inset 0 0 0 1px var(--brand-gold); }
+.poster-btn { padding: 0; border: 0; background: none; cursor: pointer; display: block; width: 100%; }
+.poster img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; }
+.poster-name { font-size: 12px; font-weight: 600; color: var(--brand-navy); text-align: center; }
+.poster-zoom { font: inherit; font-size: 11px; background: none; border: 0; color: var(--brand-ink-2); text-decoration: underline; cursor: pointer; padding: 0 0 2px; }
+.modal { position: fixed; inset: 0; background: rgba(5, 31, 58, 0.82); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; z-index: 50; }
+.modal[hidden] { display: none; }
+.modal img { max-width: 100%; max-height: 82vh; border-radius: 10px; border: 1px solid var(--brand-gold); background: #fff; }
+.modal-close { font: inherit; font-size: 13px; font-weight: 600; color: var(--brand-cream-2); background: none; border: 1px solid var(--brand-gold); border-radius: 999px; padding: 6px 16px; cursor: pointer; }

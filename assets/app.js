@@ -32,6 +32,11 @@ var clientCode = '';
 var orderId = '';
 var sending = false;
 
+var MAX_PHOTOS = 4;
+var PHOTO_SOFT_CHARS = 2600000;
+var PHOTO_HARD_CHARS = 6000000;
+var photos = [];
+
 function newId() {
     try {
         if (window.crypto && window.crypto.randomUUID) { return window.crypto.randomUUID(); }
@@ -80,7 +85,12 @@ function renderChips() {
     setChipGroup(el('mode-chips'), function (chip) { return chip.dataset.mode === state.mode; });
     setChipGroup(el('count-chips'), function (chip) { return chip.dataset.count === state.count; });
     setChipGroup(el('loc-chips'), function (chip) { return chip.dataset.loc === state.location; });
-    setChipGroup(el('tpl-chips'), function (chip) { return chip.dataset.tpl === state.template; });
+    Array.prototype.forEach.call(el('tpl-chips').querySelectorAll('.poster'), function (card) {
+        var on = card.dataset.tpl === state.template;
+        card.classList.toggle('on', on);
+        var button = card.querySelector('.poster-btn');
+        if (button) { button.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    });
     el('count-wrap').hidden = state.mode !== 'multi';
     el('loc-sub').textContent = state.locationSub;
 }
@@ -183,6 +193,7 @@ function buildOrder() {
     lines.push('الموديل: ' + (state.mode === 'single' ? 'فردي (بنت واحدة)' : 'جماعي (' + state.count + ' بنات)'));
     lines.push('اللوكيشن: ' + state.location + (state.locationSub ? ' (' + state.locationSub + ')' : ''));
     lines.push('شكل البوستر: ' + state.template);
+    if (photos.length) { lines.push('الصور: ' + photos.length + ' لقطة'); }
     var details = norm(el('in-details').value);
     if (details) { lines.push('التفاصيل: ' + details); }
     var contact = norm(el('in-contact').value);
@@ -216,7 +227,104 @@ function copyOrder() {
     }
 }
 
-function payloadFor(code) {
+function totalPhotoChars(list) {
+    return list.reduce(function (sum, shot) { return sum + shot.dataUrl.length; }, 0);
+}
+
+function compressShot(file, maxWidth, quality) {
+    return new Promise(function (resolve) {
+        var url = URL.createObjectURL(file);
+        var image = new Image();
+        image.onload = function () {
+            var scale = Math.min(1, maxWidth / image.width);
+            var width = Math.max(1, Math.round(image.width * scale));
+            var height = Math.max(1, Math.round(image.height * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            var context = canvas.getContext('2d');
+            if (!context) { URL.revokeObjectURL(url); resolve({ error: 'المتصفح ما قدرش يضغط الصورة.' }); return; }
+            context.drawImage(image, 0, 0, width, height);
+            URL.revokeObjectURL(url);
+            resolve({ dataUrl: canvas.toDataURL('image/jpeg', quality) });
+        };
+        image.onerror = function () {
+            URL.revokeObjectURL(url);
+            resolve({ error: 'المتصفح ما قدرش يقرأ الصورة دي. جرّب JPEG أو PNG.' });
+        };
+        image.src = url;
+    });
+}
+
+function showPhotoError(text) {
+    var box = el('photo-error');
+    if (!text) { box.hidden = true; box.textContent = ''; return; }
+    box.hidden = false;
+    box.textContent = text;
+}
+
+function renderShots() {
+    var wrap = el('shots');
+    wrap.innerHTML = '';
+    photos.forEach(function (shot, index) {
+        var figure = document.createElement('figure');
+        figure.className = 'shot';
+        var image = document.createElement('img');
+        image.src = shot.dataUrl;
+        image.alt = 'لقطة ' + (index + 1);
+        var caption = document.createElement('figcaption');
+        caption.textContent = 'لقطة ' + (index + 1);
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'حذف';
+        remove.addEventListener('click', function () {
+            photos.splice(index, 1);
+            renderShots();
+            showPhotoError('');
+        });
+        figure.appendChild(image);
+        figure.appendChild(caption);
+        figure.appendChild(remove);
+        wrap.appendChild(figure);
+    });
+    el('btn-add-photo').disabled = photos.length >= MAX_PHOTOS;
+}
+
+function addPhoto(file) {
+    if (!file) { return; }
+    if (photos.length >= MAX_PHOTOS) { showPhotoError('الحد ' + MAX_PHOTOS + ' لقطات للطقم.'); return; }
+    showPhotoError('');
+    compressShot(file, 1400, 0.8).then(function (result) {
+        if (result.error) { showPhotoError(result.error); return; }
+        photos.push({ name: file.name || 'لقطة ' + (photos.length + 1), dataUrl: result.dataUrl, file: file });
+        renderShots();
+    });
+}
+
+// لو مجموع الصور كبير، بنضغطها أقوى (1000px) قبل الإرسال.
+function fitPhotos() {
+    if (totalPhotoChars(photos) <= PHOTO_SOFT_CHARS) {
+        return Promise.resolve({ list: photos.map(function (shot) { return { name: shot.name, dataUrl: shot.dataUrl }; }) });
+    }
+    var chain = Promise.resolve();
+    photos.forEach(function (shot, index) {
+        if (!shot.file) { return; }
+        chain = chain.then(function () {
+            return compressShot(shot.file, 1000, 0.7).then(function (result) {
+                if (!result.error) { photos[index] = { name: shot.name, dataUrl: result.dataUrl, file: shot.file }; }
+            });
+        });
+    });
+    return chain.then(function () {
+        renderShots();
+        if (totalPhotoChars(photos) > PHOTO_HARD_CHARS) {
+            return { error: 'الصور كبيرة على الإرسال. احذف لقطة أو جرّب صور أصغر.' };
+        }
+        return { list: photos.map(function (shot) { return { name: shot.name, dataUrl: shot.dataUrl }; }) };
+    });
+}
+
+function payloadFor(code, photoList) {
     var isEdit = !!orderId;
     if (isEdit) {
         return { type: 'edit', code: code, order_id: orderId, description: norm(el('in-details').value) };
@@ -233,6 +341,7 @@ function payloadFor(code) {
         description: norm(el('in-details').value),
         client_name: clientName,
         contact: norm(el('in-contact').value),
+        photos: photoList || [],
         order_id: orderId,
         source: 'static'
     };
@@ -252,6 +361,11 @@ function verify(id, code, tries) {
 function handleCheck(json) {
     var text = errorText(json);
     if (json && json.ok === false) {
+        if (text.indexOf('photo') !== -1 || text.indexOf('image') !== -1) {
+            setStatus('الجسر رفض الصور — ابعت الطلب من غير صور أو جرّب صور أصغر.', 'bad');
+            el('btn-retry').hidden = false;
+            return;
+        }
         if (isAuthError(text)) { setStatus('الكود غير معروف.', 'bad'); return; }
         if (json.reason === 'quota' || text.indexOf('quota') !== -1) { setStatus('رصيدك خلص.', 'bad'); setRemaining(0); return; }
     }
@@ -287,20 +401,30 @@ function sendOrder() {
     el('code-error').hidden = true;
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
 
-    var payload = payloadFor(code);
     sending = true;
     el('btn-send').disabled = true;
     el('btn-retry').hidden = true;
     setStatus('جاري الإرسال…', 'wait');
 
-    fetch(ORDER_ENDPOINT, {
+    var preparing = orderId ? Promise.resolve({ list: [] }) : fitPhotos();
+    preparing.then(function (fitted) {
+        if (fitted.error) {
+            sending = false;
+            el('btn-send').disabled = false;
+            setStatus(fitted.error, 'bad');
+            return null;
+        }
+        var payload = payloadFor(code, fitted.list);
+        return fetch(ORDER_ENDPOINT, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-    }).then(function () {
-        return verify(payload.order_id, code);
+            body: JSON.stringify(payload)
+        }).then(function () {
+            return verify(payload.order_id, code);
+        });
     }).then(function (json) {
+        if (!json) { return; }
         sending = false;
         el('btn-send').disabled = false;
         handleCheck(json);
@@ -320,6 +444,9 @@ function resetForm() {
     el('order-wrap').hidden = true;
     setStatus('');
     orderId = '';
+    photos = [];
+    renderShots();
+    showPhotoError('');
     state.sizes = [];
     state.mode = 'single';
     state.count = '4';
@@ -367,14 +494,33 @@ el('loc-chips').addEventListener('click', function (event) {
     renderChips();
 });
 el('tpl-chips').addEventListener('click', function (event) {
-    var chip = event.target.closest('.chip');
-    if (!chip) { return; }
-    state.template = chip.dataset.tpl;
-    state.templateFull = chip.dataset.full || chip.dataset.tpl;
+    var card = event.target.closest('.poster');
+    if (!card) { return; }
+    if (event.target.closest('.poster-zoom')) {
+        var image = card.querySelector('img');
+        el('poster-modal-img').src = image.src;
+        el('poster-modal-img').alt = image.alt;
+        el('poster-modal').hidden = false;
+        return;
+    }
+    state.template = card.dataset.tpl;
+    state.templateFull = card.dataset.full || card.dataset.tpl;
     renderChips();
+});
+el('poster-modal-close').addEventListener('click', function () { el('poster-modal').hidden = true; });
+el('poster-modal').addEventListener('click', function (event) {
+    if (event.target === el('poster-modal')) { el('poster-modal').hidden = true; }
+});
+
+el('btn-add-photo').addEventListener('click', function () { el('in-photos').click(); });
+el('in-photos').addEventListener('change', function (event) {
+    var file = event.target.files && event.target.files[0];
+    addPhoto(file);
+    event.target.value = '';
 });
 
 renderChips();
+renderShots();
 var saved = null;
 try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
 if (saved && saved.name) { clientName = saved.name; clientCode = saved.code || ''; showForm(saved.name); } else { showLogin(); }
