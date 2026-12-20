@@ -446,6 +446,7 @@ function sendOrder() {
         return;
     }
     el('code-error').hidden = true;
+    if (!orderId && !norm(el('in-sizes').value)) { setStatus('اكتب المقاسات الأول — الطلب ما يتبعتش من غير مقاسات.', 'bad'); return; }
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
 
     sending = true;
