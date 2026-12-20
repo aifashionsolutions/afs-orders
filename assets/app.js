@@ -16,7 +16,7 @@ function iso(value) { return LRI + value + PDI; }
 function norm(value) { return String(value || '').trim().replace(/\s+/g, ' '); }
 
 var state = {
-    sizes: [],
+    sizes: '',
     mode: 'single',
     count: '4',
     location: 'غير محدد',
@@ -87,7 +87,6 @@ function setChipGroup(container, isOn) {
 }
 
 function renderChips() {
-    setChipGroup(el('size-chips'), function (chip) { return state.sizes.indexOf(chip.dataset.size) !== -1; });
     setChipGroup(el('mode-chips'), function (chip) { return chip.dataset.mode === state.mode; });
     setChipGroup(el('count-chips'), function (chip) { return chip.dataset.count === state.count; });
     setChipGroup(el('loc-chips'), function (chip) { return chip.dataset.loc === state.location; });
@@ -195,7 +194,7 @@ function buildOrder() {
     var lines = ['طلب تصوير طقم', ''];
     lines.push('العميل: ' + el('client-label').textContent);
     lines.push('الكود: ' + iso(suit));
-    lines.push('المقاسات: ' + (state.sizes.length ? state.sizes.map(iso).join('، ') : 'غير محدد'));
+    lines.push('المقاسات: ' + (norm(el('in-sizes').value) || 'غير محدد'));
     lines.push('الموديل: ' + (state.mode === 'single' ? 'فردي (بنت واحدة)' : 'جماعي (' + state.count + ' بنات)'));
     lines.push('اللوكيشن: ' + state.location + (state.locationSub ? ' (' + state.locationSub + ')' : ''));
     lines.push('شكل البوستر: ' + state.template);
@@ -371,7 +370,8 @@ function payloadFor(code, photoList) {
     return {
         type: 'new',
         code: code,
-        sizes: state.sizes.slice(),
+        sizes: norm(el('in-sizes').value) ? [norm(el('in-sizes').value)] : [],
+        sizes_text: norm(el('in-sizes').value),
         model: state.mode,
         girls_count: state.mode === 'multi' ? Number(state.count) : 1,
         location: state.location,
@@ -517,7 +517,8 @@ function resetForm() {
     photos = [];
     renderShots();
     showPhotoError('');
-    state.sizes = [];
+    el('in-sizes').value = '';
+    state.sizes = '';
     state.mode = 'single';
     state.count = '4';
     state.location = 'غير محدد';
@@ -536,14 +537,6 @@ el('btn-reset').addEventListener('click', resetForm);
 el('btn-send').addEventListener('click', sendOrder);
 el('btn-retry').addEventListener('click', sendOrder);
 
-el('size-chips').addEventListener('click', function (event) {
-    var chip = event.target.closest('.chip');
-    if (!chip) { return; }
-    var size = chip.dataset.size;
-    var at = state.sizes.indexOf(size);
-    if (at === -1) { state.sizes.push(size); } else { state.sizes.splice(at, 1); }
-    renderChips();
-});
 el('mode-chips').addEventListener('click', function (event) {
     var chip = event.target.closest('.chip');
     if (!chip) { return; }
