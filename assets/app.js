@@ -32,10 +32,16 @@ var clientCode = '';
 var orderId = '';
 var sending = false;
 
-var MAX_PHOTOS = 4;
-var PHOTO_SOFT_CHARS = 2600000;
-var PHOTO_HARD_CHARS = 6000000;
+var MAX_PHOTOS = 10;                    // نفس حد الجسر
+var SHOT_EDGE = 1600;                   // أقصى عرض للقطة قبل الإرسال
+var SHOT_QUALITY = 0.82;
+var SHOT_MAX_BYTES = 8 * 1024 * 1024;   // الصورة الأكبر من كده الجسر ما بيحفظهاش
+var TOTAL_MAX_BYTES = 12 * 1024 * 1024; // أقصى مجموع للصور في الطلب
+var SHRINK_STEPS = [{ edge: 1200, quality: 0.75 }, { edge: 1000, quality: 0.7 }];
 var photos = [];
+
+function charsToBytes(chars) { return Math.round(chars * 0.75); }
+function shotBytes(dataUrl) { return charsToBytes(dataUrl.length); }
 
 function newId() {
     try {
@@ -138,7 +144,7 @@ function signIn() {
             .then(function (json) {
                 el('btn-login').disabled = false;
                 if (!json || json.ok === false) {
-                    el('login-error').textContent = 'الكود غير معروف أو الحساب موقوف.';
+                    el('login-error').textContent = 'الكود مش مظبوط. كلّم المصور لو الكود مش معاك.';
                     el('login-error').hidden = false;
                     return;
                 }
@@ -294,34 +300,66 @@ function addPhoto(file) {
     if (!file) { return; }
     if (photos.length >= MAX_PHOTOS) { showPhotoError('الحد ' + MAX_PHOTOS + ' لقطات للطقم.'); return; }
     showPhotoError('');
-    compressShot(file, 1400, 0.8).then(function (result) {
+    compressShot(file, SHOT_EDGE, SHOT_QUALITY).then(function (result) {
         if (result.error) { showPhotoError(result.error); return; }
+        if (shotBytes(result.dataUrl) > SHOT_MAX_BYTES) {
+            showPhotoError('صورة «' + (file.name || 'اللقطة') + '» أكبر من ٨ ميجا بعد الضغط، والجسر مش بيحفظها. جرّب صورة أصغر.');
+            return;
+        }
         photos.push({ name: file.name || 'لقطة ' + (photos.length + 1), dataUrl: result.dataUrl, file: file });
         renderShots();
     });
 }
 
-// لو مجموع الصور كبير، بنضغطها أقوى (1000px) قبل الإرسال.
+// كل لقطة بتوصل ١٦٠٠px. لو المجموع عدّى ١٢ ميجا، بنضغطها أقوى بالتدريج.
 function fitPhotos() {
-    if (totalPhotoChars(photos) <= PHOTO_SOFT_CHARS) {
-        return Promise.resolve({ list: photos.map(function (shot) { return { name: shot.name, dataUrl: shot.dataUrl }; }) });
-    }
     var chain = Promise.resolve();
-    photos.forEach(function (shot, index) {
-        if (!shot.file) { return; }
+    SHRINK_STEPS.forEach(function (step) {
         chain = chain.then(function () {
-            return compressShot(shot.file, 1000, 0.7).then(function (result) {
-                if (!result.error) { photos[index] = { name: shot.name, dataUrl: result.dataUrl, file: shot.file }; }
+            if (charsToBytes(totalPhotoChars(photos)) <= TOTAL_MAX_BYTES) { return null; }
+            var inner = Promise.resolve();
+            photos.forEach(function (shot, index) {
+                if (!shot.file) { return; }
+                inner = inner.then(function () {
+                    return compressShot(shot.file, step.edge, step.quality).then(function (result) {
+                        if (!result.error) { photos[index] = { name: shot.name, dataUrl: result.dataUrl, file: shot.file }; }
+                    });
+                });
             });
+            return inner.then(function () { renderShots(); });
         });
     });
     return chain.then(function () {
         renderShots();
-        if (totalPhotoChars(photos) > PHOTO_HARD_CHARS) {
-            return { error: 'الصور كبيرة على الإرسال. احذف لقطة أو جرّب صور أصغر.' };
+        var heavy = null;
+        photos.forEach(function (shot) {
+            if (!heavy && shotBytes(shot.dataUrl) > SHOT_MAX_BYTES) { heavy = shot; }
+        });
+        if (heavy) {
+            return { error: 'صورة «' + heavy.name + '» أكبر من ٨ ميجا، والجسر مش بيحفظها. جرّب صورة أصغر.' };
+        }
+        if (charsToBytes(totalPhotoChars(photos)) > TOTAL_MAX_BYTES) {
+            return { error: 'مجموع الصور أكبر من ١٢ ميجا. احذف لقطة أو جرّب صور أصغر.' };
         }
         return { list: photos.map(function (shot) { return { name: shot.name, dataUrl: shot.dataUrl }; }) };
     });
+}
+
+// الرفض لازم يبان قبل الإرسال: كود غلط أو رصيد خلص معناها إن الصور مش هتتحفظ.
+function preflight(code) {
+    return fetch(ORDER_ENDPOINT + '?login=1&code=' + encodeURIComponent(clientCode || code))
+        .then(function (response) { return response.json(); })
+        .then(function (json) {
+            if (!json || json.ok === false) {
+                return 'السيرفر مش قابض الكود ده أو الحساب موقوف. الطلب ما اتبعتش والصور ما اتحفظتش.';
+            }
+            if (typeof json.remaining === 'number') {
+                setRemaining(json.remaining);
+                if (json.remaining <= 0) { return 'رصيدك خلص. الطلب ما اتبعتش والصور ما اتحفظتش.'; }
+            }
+            return '';
+        })
+        .catch(function () { return 'مش قادر أتأكد من الكود قبل الإرسال. جرّب تاني.'; });
 }
 
 function payloadFor(code, photoList) {
@@ -358,16 +396,19 @@ function verify(id, code, tries) {
     });
 }
 
-function handleCheck(json) {
+function handleCheck(json, sent) {
+    sent = sent || 0;
+    var saved = json && typeof json.photosSaved === 'number' ? json.photosSaved : null;
+    var rest = json && typeof json.remaining === 'number' ? ' — باقي لك ' + json.remaining : '';
     var text = errorText(json);
     if (json && json.ok === false) {
         if (text.indexOf('photo') !== -1 || text.indexOf('image') !== -1) {
-            setStatus('الجسر رفض الصور — ابعت الطلب من غير صور أو جرّب صور أصغر.', 'bad');
+            setStatus('الجسر رفض الصور، والصور ما اتحفظتش. جرّب صور أصغر أو ابعت من غير صور.', 'bad');
             el('btn-retry').hidden = false;
             return;
         }
-        if (isAuthError(text)) { setStatus('الكود غير معروف.', 'bad'); return; }
-        if (json.reason === 'quota' || text.indexOf('quota') !== -1) { setStatus('رصيدك خلص.', 'bad'); setRemaining(0); return; }
+        if (json.reason === 'quota' || text.indexOf('quota') !== -1) { setStatus('رصيدك خلص. الطلب اترفض والصور ما اتحفظتش.', 'bad'); setRemaining(0); return; }
+        if (isAuthError(text)) { setStatus('الكود غير معروف. الطلب اترفض والصور ما اتحفظتش.', 'bad'); return; }
     }
     if (json && json.found === false) {
         setStatus('ما وصلناش الطلب لسه. جرّب تحديث بعد شوية.', 'bad');
@@ -382,7 +423,13 @@ function handleCheck(json) {
         el('btn-retry').hidden = false;
         return;
     }
-    if (typeof json.remaining === 'number') {
+    if (sent > 0 && saved !== null && saved < sent) {
+        setStatus('اتحفظت ' + saved + ' من ' + sent + ' صورة — الطلب اتبعت' + rest, 'wait');
+    } else if (sent > 0 && saved === null) {
+        setStatus('الطلب اتبعت' + rest + '. السيرفر ما أكّدش حفظ الصور (' + sent + ' لقطة).', 'wait');
+    } else if (sent > 0) {
+        setStatus('تم الإرسال — اتحفظت ' + saved + ' صورة' + rest, 'good');
+    } else if (typeof json.remaining === 'number') {
         setRemaining(json.remaining);
         setStatus(json.remaining > 0 ? 'تم الإرسال — باقي لك ' + json.remaining : 'تم الإرسال — رصيدك خلص', json.remaining > 0 ? 'good' : 'bad');
     } else {
@@ -406,28 +453,51 @@ function sendOrder() {
     el('btn-retry').hidden = true;
     setStatus('جاري الإرسال…', 'wait');
 
-    var preparing = orderId ? Promise.resolve({ list: [] }) : fitPhotos();
-    preparing.then(function (fitted) {
-        if (fitted.error) {
+    var sentCount = 0;
+    preflight(code).then(function (blocked) {
+        if (blocked) {
             sending = false;
             el('btn-send').disabled = false;
-            setStatus(fitted.error, 'bad');
+            setStatus(blocked, 'bad');
             return null;
         }
-        var payload = payloadFor(code, fitted.list);
-        return fetch(ORDER_ENDPOINT, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
-        }).then(function () {
-            return verify(payload.order_id, code);
+        var preparing = orderId ? Promise.resolve({ list: [] }) : fitPhotos();
+        return preparing.then(function (fitted) {
+            if (fitted.error) {
+                sending = false;
+                el('btn-send').disabled = false;
+                setStatus(fitted.error, 'bad');
+                return null;
+            }
+            sentCount = fitted.list ? fitted.list.length : 0;
+            var payload = payloadFor(code, fitted.list);
+            // الإرسال بالـPOST بس. رد الـPOST بيقول كام صورة اتحفظت.
+            return fetch(ORDER_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            }).then(function (response) {
+                return response.json();
+            }).then(function (json) {
+                // رد الـPOST لازم يبان رد طلب فعلاً. لو رجع رد عام، بنتأكد من الـcheck.
+                var looksLikeOrder = json && (
+                    json.ok === false
+                    || typeof json.found !== 'undefined'
+                    || typeof json.remaining === 'number'
+                    || typeof json.photosSaved === 'number'
+                    || typeof json.order_id !== 'undefined'
+                );
+                if (!looksLikeOrder) { return verify(payload.order_id, code); }
+                return json;
+            }).catch(function () {
+                return verify(payload.order_id, code);
+            });
         });
     }).then(function (json) {
         if (!json) { return; }
         sending = false;
         el('btn-send').disabled = false;
-        handleCheck(json);
+        handleCheck(json, sentCount);
     }).catch(function () {
         sending = false;
         el('btn-send').disabled = false;
