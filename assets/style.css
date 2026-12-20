@@ -1,0 +1,86 @@
+:root {
+    --navy: #0b1f3a;
+    --gold: #c9a24b;
+    --ink: #0b1f3a;
+    --ink-2: rgba(11, 31, 58, 0.72);
+    --hairline: rgba(11, 31, 58, 0.12);
+    --page: #fdfcfb;
+    --card: #ffffff;
+    --cream: #f7f4ec;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 16px 12px 32px;
+}
+.card {
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 18px 16px 20px;
+    max-width: 860px;
+    margin: 0 auto;
+}
+.head { text-align: right; }
+.brand {
+    font-size: 26px; font-weight: 700; letter-spacing: 0.4px;
+    margin: 0 0 4px; color: var(--navy); direction: ltr; text-align: right;
+}
+.fact { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.intro { margin: 0; font-size: 13px; color: var(--ink-2); }
+.rule { height: 2px; border-radius: 2px; margin: 14px 0 6px; background: linear-gradient(90deg, var(--navy), var(--gold)); }
+.group-title { font-size: 19px; margin: 18px 0 8px; font-weight: 600; }
+.label { font-size: 13px; font-weight: 600; margin: 12px 0 6px; display: block; }
+.hint { font-size: 11px; font-weight: 400; color: var(--ink-2); }
+.field { display: block; }
+input[type="text"], textarea {
+    width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+    padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 10px;
+    background: #fff; min-height: 44px;
+}
+textarea { resize: vertical; min-height: 92px; }
+input:focus, textarea:focus, button:focus-visible { outline: 2px solid rgba(201, 162, 75, 0.6); outline-offset: 1px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chip {
+    font: inherit; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px;
+    border: 1px solid var(--hairline); border-radius: 10px; background: #fff;
+    color: var(--ink); cursor: pointer; direction: ltr;
+}
+.chip.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: #fbf5e6; color: var(--navy); }
+#mode-chips .chip, #loc-chips .chip, #tpl-chips .chip, #count-chips .chip { direction: rtl; }
+#mode-chips .chip.on, #loc-chips .chip.on, #tpl-chips .chip.on, #count-chips .chip.on {
+    background: var(--navy); border-color: var(--navy); color: var(--cream); box-shadow: none;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 6px; }
+.btn {
+    font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; padding: 10px 18px;
+    border-radius: 10px; border: 1px solid var(--hairline); background: #fff; color: var(--ink); cursor: pointer;
+}
+.btn.primary { background: var(--navy); border-color: var(--navy); color: var(--cream); }
+.btn.ghost { background: #fff; color: var(--ink); }
+.btn.copy { background: #fff; }
+.btn.small { min-height: 34px; padding: 6px 12px; font-size: 12px; }
+.client-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 0; font-size: 13px; font-weight: 600; }
+.error { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(201, 95, 91, 0.12); color: #a33f3c; font-size: 13px; font-weight: 600; }
+.caption { font-size: 12px; color: var(--ink-2); margin: 6px 0 0; }
+.order {
+    margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--navy); color: var(--cream);
+    border: 1px solid var(--gold); font-family: inherit; font-size: 14px; line-height: 1.9;
+    white-space: pre-wrap; word-break: break-word;
+}
+.status { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+.status.good { background: rgba(115, 168, 154, 0.16); color: #2f6b5f; }
+.status.bad { background: rgba(201, 95, 91, 0.14); color: #a33f3c; }
+.status.wait { background: rgba(11, 31, 58, 0.07); color: var(--ink-2); }
+.foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--ink-2); }
+@media (min-width: 768px) {
+    body { padding: 32px 24px 48px; }
+    .card { padding: 26px 28px 28px; }
+    .brand { font-size: 30px; }
+    .order { font-size: 15px; }
+}
