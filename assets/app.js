@@ -59,7 +59,7 @@ function setStatus(text, kind) {
 }
 
 function checkUrl(id, code) {
-    return ORDER_ENDPOINT + '?check=' + encodeURIComponent(id) + '&code=' + encodeURIComponent(code);
+    return ORDER_ENDPOINT + '?check=' + encodeURIComponent(id) + '&code=' + encodeURIComponent(code) + '&client_code=' + encodeURIComponent(clientCode || '');
 }
 
 function readCheck(id, code) {
@@ -364,12 +364,13 @@ function preflight(code) {
 function payloadFor(code, photoList) {
     var isEdit = !!orderId;
     if (isEdit) {
-        return { type: 'edit', code: code, order_id: orderId, description: norm(el('in-details').value) };
+        return { type: 'edit', code: code, client_code: clientCode, order_id: orderId, description: norm(el('in-details').value) };
     }
     orderId = newId();
     return {
         type: 'new',
         code: code,
+        client_code: clientCode,
         sizes: norm(el('in-sizes').value) ? [norm(el('in-sizes').value)] : [],
         sizes_text: norm(el('in-sizes').value),
         model: state.mode,
