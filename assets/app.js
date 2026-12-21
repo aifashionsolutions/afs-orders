@@ -421,13 +421,18 @@ function loadPoseImages(queue, tries) {
         });
 }
 
-function loadPoses() {
+function loadPoses(tries) {
+    tries = tries || 0;
     if (!clientCode || posesLoaded || !ORDER_ENDPOINT) { return; }
     posesLoaded = true;
     fetch(ORDER_ENDPOINT + '?poses=1&client_code=' + encodeURIComponent(clientCode))
         .then(function (r) { return r.json(); })
         .then(function (json) {
-            if (!json || json.ok === false || !json.poses || !json.poses.length) { return; }
+            if (!json || json.ok === false || !json.poses || !json.poses.length) {
+                posesLoaded = false;
+                if (tries < 2) { setTimeout(function () { loadPoses(tries + 1); }, 2000); }
+                return;
+            }
             var pc = el('pose-chips');
             var pc2 = el('pose2-chips');
             pc.innerHTML = '';
@@ -458,7 +463,10 @@ function loadPoses() {
             if (!state.pose) { state.pose = String(json.poses[0].n || json.poses[0].code); }
             renderChips();
         })
-        .catch(function () {});
+        .catch(function () {
+            posesLoaded = false;
+            if (tries < 2) { setTimeout(function () { loadPoses(tries + 1); }, 2000); }
+        });
 }
 
 function switchTab(name) {
