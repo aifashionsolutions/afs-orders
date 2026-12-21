@@ -740,6 +740,7 @@ function requestPayload(photoList) {
     var requestId = 'req-' + Date.now();
     var sizes = norm(el('in-sizes').value);
     var email = norm(el('in-email').value).toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { email = ''; }
     var item = {
         itemId: requestId + '-1',
         orderNumber: 1,
@@ -752,7 +753,7 @@ function requestPayload(photoList) {
         colorCount: (!isPlainTemplate() && state.mode === 'multi') ? Number(state.count) : 1,
         location: isPlainTemplate() ? '' : state.location,
         template: state.templateFull,
-        mainPose: isPlainTemplate() ? '' : (state.pose || ''),
+        mainPose: isPlainTemplate() ? '' : (state.pose || '1'),
         secondaryPose: poseSlots() > 1 ? (state.pose2 || '') : '',
         plainSuitOnly: isPlainTemplate(),
         groupSlots: [],
@@ -780,14 +781,6 @@ function submitRequest() {
     if (sending) { return; }
     var code = norm(el('in-suit').value);
     el('code-error').hidden = true;
-    el('sizes-error').hidden = true;
-    var sizesValue = norm(el('in-sizes').value);
-    if (!sizesValue) {
-        el('sizes-error').hidden = false;
-        setStatus('اكتب المقاسات الأول.', 'bad');
-        switchTab('new');
-        return;
-    }
     var hasDesc = !!norm(el('in-details').value);
     if (!hasDesc && !photos.length) {
         setStatus('اكتب وصف الصورة أو ارفع صور الطقم الأول.', 'bad');
@@ -795,19 +788,13 @@ function submitRequest() {
         return;
     }
     var email = norm(el('in-email').value).toLowerCase();
+    var emailOk = true;
     if (email) {
         var at = email.indexOf('@');
-        if (at < 1 || email.indexOf('.', at) < at + 2 || /\s/.test(email)) {
-            el('email-error').hidden = false;
-            switchTab('new');
-            return;
-        }
+        emailOk = !(at < 1 || email.indexOf('.', at) < at + 2 || /\s/.test(email));
     }
-    el('email-error').hidden = true;
-    if (photos.length && !isPlainTemplate()) {
-        if (!state.pose) { setStatus('اختار وضعية الصورة الرئيسية الأول.', 'bad'); switchTab('new'); return; }
-        if (poseSlots() > 1 && !state.pose2) { setStatus('اختار وضعية الصورة التفرعية كمان.', 'bad'); switchTab('new'); return; }
-    }
+    // الإيميل الغلط ما بيمنعش الطلب — بيتشال من الطلب وبيتعرض تنبيه بس.
+    el('email-error').hidden = emailOk;
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
 
     sending = true;
@@ -941,7 +928,6 @@ el('poster-modal').addEventListener('click', function (event) {
     if (event.target === el('poster-modal')) { el('poster-modal').hidden = true; }
 });
 
-el('in-sizes').addEventListener('input', function () { el('sizes-error').hidden = true; });
 el('btn-add-photo').addEventListener('click', function () { el('in-photos').click(); });
 el('in-photos').addEventListener('change', function (event) {
     var file = event.target.files && event.target.files[0];
