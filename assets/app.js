@@ -355,6 +355,246 @@ function payloadFor(code, photoList) {
     };
 }
 
+function setDashStatus(text, kind) {
+    var box = el('dash-status');
+    if (!box) { return; }
+    if (!text) { box.hidden = true; box.textContent = ''; box.className = 'status'; return; }
+    box.hidden = false;
+    box.textContent = text;
+    box.className = 'status ' + (kind || 'wait');
+}
+
+function renderLibraries() {
+    var mc = el('model-chips');
+    if (mc && !mc.children.length) {
+        MODELS.forEach(function (name) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'chip';
+            button.dataset.girl = name;
+            button.textContent = name;
+            mc.appendChild(button);
+        });
+    }
+    var pc = el('pose-chips');
+    if (pc && !pc.children.length) {
+        POSES.forEach(function (pose) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'chip';
+            button.dataset.pose = String(pose.n);
+            button.textContent = pose.n + '. ' + pose.name;
+            pc.appendChild(button);
+        });
+    }
+}
+
+function switchTab(name) {
+    currentTab = name;
+    Array.prototype.forEach.call(el('dash-tabs').querySelectorAll('.tab'), function (tab) {
+        tab.classList.toggle('on', tab.dataset.tab === name);
+    });
+    el('pane-orders').hidden = name !== 'orders';
+    el('pane-new').hidden = name !== 'new';
+    if (name === 'orders') { loadRequests(); }
+}
+
+function statusLabel(value) {
+    var v = String(value || '').toLowerCase();
+    if (v === 'ready' || v === 'جاهز') { return ['جاهز', 'st-ready']; }
+    if (v === 'approved' || v === 'معتمد') { return ['معتمد', 'st-ok']; }
+    if (v === 'needs_edit' || v === 'تعديل') { return ['محتاج تعديل', 'st-bad']; }
+    return ['قيد التنفيذ', 'st-wait'];
+}
+
+function loadRequests() {
+    if (!clientCode || refreshing || !ORDER_ENDPOINT) { return Promise.resolve(); }
+    refreshing = true;
+    return fetch(ORDER_ENDPOINT + '?requests=1&client_code=' + encodeURIComponent(clientCode))
+        .then(function (response) { return response.json(); })
+        .then(function (json) {
+            refreshing = false;
+            if (!json || json.ok === false) { renderRequests([]); return; }
+            renderRequests(json.requests || []);
+        })
+        .catch(function () { refreshing = false; });
+}
+
+function renderRequests(list) {
+    requests = list || [];
+    var wrap = el('req-list');
+    wrap.innerHTML = '';
+    el('req-empty').hidden = requests.length > 0;
+    requests.forEach(function (req) {
+        var card = document.createElement('article');
+        card.className = 'req';
+        card.dataset.id = req.requestId;
+
+        var top = document.createElement('div');
+        top.className = 'req-top';
+        var code = document.createElement('span');
+        code.className = 'req-code';
+        code.textContent = req.code ? ('طقم ' + req.code) : 'طلب بدون كود';
+        var st = statusLabel(req.status);
+        var pill = document.createElement('span');
+        pill.className = 'pill ' + st[1];
+        pill.textContent = st[0];
+        top.appendChild(code);
+        top.appendChild(pill);
+
+        var meta1 = document.createElement('p');
+        meta1.className = 'req-meta';
+        meta1.textContent = 'المقاسات: ' + (req.sizes || '—') + ' · ' +
+            ((req.mode === 'group' || req.mode === 'multi') ? ('جماعي ' + (req.girls || '') + ' بنات') : 'فردي') +
+            (req.model ? (' · ' + req.model) : '');
+
+        var meta2 = document.createElement('p');
+        meta2.className = 'req-meta';
+        meta2.textContent = 'اللوكيشن: ' + (req.location || '—') + ' · القالب: ' + (req.template || '—') +
+            (req.pose ? (' · وضعية ' + req.pose) : '') + (req.photos ? (' · ' + req.photos + ' صورة') : '');
+
+        var date = document.createElement('p');
+        date.className = 'req-date';
+        date.textContent = req.created_at || '';
+
+        card.appendChild(top);
+        card.appendChild(meta1);
+        card.appendChild(meta2);
+        card.appendChild(date);
+
+        if (req.poster_url) {
+            var image = document.createElement('img');
+            image.className = 'req-poster';
+            image.loading = 'lazy';
+            image.alt = 'بوستر الطقم ' + (req.code || '');
+            image.src = req.poster_url;
+            card.appendChild(image);
+        }
+
+        if (String(req.status || '').toLowerCase() === 'ready') {
+            var actions = document.createElement('div');
+            actions.className = 'req-actions';
+            var approve = document.createElement('button');
+            approve.className = 'btn primary small';
+            approve.type = 'button';
+            approve.textContent = 'اعتماد';
+            approve.addEventListener('click', function () { approveRequest(req.requestId); });
+            actions.appendChild(approve);
+            card.appendChild(actions);
+        }
+
+        wrap.appendChild(card);
+    });
+}
+
+function approveRequest(requestId) {
+    return fetch(ORDER_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'approve', client_code: clientCode, requestId: requestId })
+    }).then(function (response) { return response.json(); })
+      .then(function (json) {
+          if (!json || json.ok === false) { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); return; }
+          setDashStatus('تم اعتماد الطلب.', 'good');
+          loadRequests();
+      })
+      .catch(function () { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); });
+}
+
+function requestPayload(photoList) {
+    var requestId = 'req-' + Date.now();
+    var sizes = norm(el('in-sizes').value);
+    var item = {
+        itemId: requestId + '-1',
+        orderNumber: 1,
+        code: norm(el('in-suit').value),
+        sizes: sizes ? [sizes] : [],
+        sizes_text: sizes,
+        mode: state.mode,
+        singleModel: state.mode === 'single' ? state.girl : '',
+        singleColor: '',
+        colorCount: state.mode === 'multi' ? Number(state.count) : 1,
+        location: state.location,
+        template: state.templateFull,
+        mainPose: Number(state.pose) || 0,
+        secondaryPose: 0,
+        groupSlots: [],
+        backPrint: false,
+        drawstring: false,
+        notes: norm(el('in-details').value),
+        withoutCodeOrSize: !sizes
+    };
+    return {
+        type: 'execute_order',
+        client_code: clientCode,
+        requestId: requestId,
+        itemId: item.itemId,
+        fileUrl: window.location.origin + window.location.pathname,
+        factory: { id: 'lara-kids', name: 'Lara KIDS FASHION' },
+        totalItems: 1,
+        items: [item],
+        photos: photoList || []
+    };
+}
+
+function submitRequest() {
+    if (sending) { return; }
+    var code = norm(el('in-suit').value);
+    if (!code) {
+        el('code-error').hidden = false;
+        switchTab('new');
+        return;
+    }
+    el('code-error').hidden = true;
+    if (!norm(el('in-sizes').value)) {
+        setStatus('اكتب المقاسات الأول — الطلب ما يتبعتش من غير مقاسات.', 'bad');
+        switchTab('new');
+        return;
+    }
+    if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
+
+    sending = true;
+    el('btn-send').disabled = true;
+    setStatus('جاري الإرسال…', 'wait');
+
+    fitPhotos().then(function (fitted) {
+        if (fitted.error) {
+            sending = false;
+            el('btn-send').disabled = false;
+            setStatus(fitted.error, 'bad');
+            return null;
+        }
+        var payload = requestPayload(fitted.list);
+        return fetch(ORDER_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        }).then(function (response) { return response.json(); })
+          .then(function (json) {
+              sending = false;
+              el('btn-send').disabled = false;
+              if (!json || json.ok === false) {
+                  var text = errorText(json);
+                  if (isOutOfBalance(text, json)) { setStatus('رصيدك خلص — الطلب ما اتبعتش.', 'bad'); }
+                  else if (isAuthError(text)) { setStatus('الجسر رفض الكود. اطلع وادخل تاني.', 'bad'); }
+                  else { setStatus('الإرسال فشل. جرّب تاني.', 'bad'); }
+                  switchTab('new');
+                  return;
+              }
+              setRemaining(typeof json.remaining === 'number' ? json.remaining : null);
+              resetForm();
+              switchTab('orders');
+              setDashStatus('تم الإرسال — طلبك قيد التنفيذ.', 'good');
+              loadRequests();
+          })
+          .catch(function () {
+              sending = false;
+              el('btn-send').disabled = false;
+              setStatus('الإرسال فشل. جرّب تاني.', 'bad');
+          });
+    });
+}
+
 function resetForm() {
     el('in-suit').value = '';
     el('in-details').value = '';
