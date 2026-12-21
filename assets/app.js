@@ -1,7 +1,7 @@
 /* Al Fashion Solutions — صفحة طلب تصوير طقم (نسخة ستاتيك) */
 
 // جسر الطلبات (Google Apps Script).
-var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyIijtLEjm10DbT8Wjevkf-m3EfnlQsL17Zwf2DxBcqx1ddZonR69PtrXPr3DSXpqQv/exec';
+var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbzcN68tpHwTYdHlGaKq1X6wH36tA7MnkIJHrwufm2tzC8VrrFtYRnZaAoq9Vto29AIB/exec';
 
 // قائمة احتياطية محلية لو الإرسال مش متاح.
 var CLIENTS = [
