@@ -865,8 +865,12 @@ function renderRequests(list) {
                         body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: req.requestId })
                     }).then(function (r) { return r.json(); })
                       .then(function (json) {
-                          if (json && typeof json.remaining === 'number') { setRemaining(json.remaining); }
+                          // الجسر بيرجّع used/charged مش remaining — بننقص فورًا وبعدها نتأكد من stats.
+                          if (json && json.charged && typeof lastRemaining === 'number') {
+                              setRemaining(Math.max(0, lastRemaining - 1));
+                          }
                           setDashStatus('تم التحميل.', 'good');
+                          refreshRemaining();
                       })
                       .catch(function () { setDashStatus('تم التحميل.', 'good'); });
                 });
