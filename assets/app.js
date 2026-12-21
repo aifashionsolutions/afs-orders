@@ -66,6 +66,7 @@ var clientCode = '';
 var orderId = '';
 var sending = false;
 var requests = [];
+var helpList = [];
 var currentTab = 'orders';
 var refreshing = false;
 
@@ -567,6 +568,7 @@ function loadRequests() {
                 return;
             }
             renderRequests(json.requests || []);
+            loadHelp();
         })
         .catch(function () { refreshing = false; });
 }
@@ -671,6 +673,35 @@ function downloadAllApproved(list, button) {
         }).catch(function () { next(); });
     }
     next();
+}
+
+function loadHelp() {
+    if (!clientCode || !ORDER_ENDPOINT) { return; }
+    fetch(ORDER_ENDPOINT + '?helplist=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            helpList = (json && json.ok && json.help) ? json.help : [];
+            renderRequests(requests);
+        })
+        .catch(function () {});
+}
+
+function sendHelp(requestId, input, button) {
+    var text = norm(input.value);
+    if (!text) { return; }
+    button.disabled = true;
+    fetch(ORDER_ENDPOINT + '?help=1&client_code=' + encodeURIComponent(clientCode) +
+        '&requestId=' + encodeURIComponent(requestId) +
+        '&message=' + encodeURIComponent(text) + '&_t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            button.disabled = false;
+            if (!json || json.ok === false) { setDashStatus('ما قدرناش نبعت الرسالة. جرّب تاني.', 'bad'); return; }
+            input.value = '';
+            setDashStatus('وصلت رسالتك للمصور — هيجيلك الرد هنا.', 'good');
+            loadHelp();
+        })
+        .catch(function () { button.disabled = false; setDashStatus('ما قدرناش نبعت الرسالة. جرّب تاني.', 'bad'); });
 }
 
 function renderRequests(list) {
@@ -825,6 +856,58 @@ function renderRequests(list) {
             card.appendChild(note);
             card.appendChild(acts);
         }
+
+        var mine = (helpList || []).filter(function (h) { return String(h.requestId || '') === String(req.requestId); });
+        if (mine.length) {
+            var thread = document.createElement('div');
+            thread.className = 'help-thread';
+            mine.slice().reverse().forEach(function (h) {
+                var q = document.createElement('p');
+                q.className = 'help-msg';
+                q.textContent = 'رسالتك: ' + h.message;
+                thread.appendChild(q);
+                if (h.reply) {
+                    var a = document.createElement('p');
+                    a.className = 'help-reply';
+                    a.textContent = 'رد المصور: ' + h.reply;
+                    thread.appendChild(a);
+                } else {
+                    var w = document.createElement('p');
+                    w.className = 'help-wait';
+                    w.textContent = 'في انتظار رد المصور…';
+                    thread.appendChild(w);
+                }
+            });
+            card.appendChild(thread);
+        }
+
+        var helpRow = document.createElement('div');
+        helpRow.className = 'req-actions help-row';
+        var helpBtn = document.createElement('button');
+        helpBtn.className = 'btn ghost small';
+        helpBtn.type = 'button';
+        helpBtn.textContent = 'اطلب مساعدة المصور';
+        var helpBox = document.createElement('div');
+        helpBox.className = 'help-box';
+        helpBox.hidden = true;
+        var helpInput = document.createElement('input');
+        helpInput.type = 'text';
+        helpInput.className = 'req-note';
+        helpInput.placeholder = 'اكتب اللي محتاجه من المصور';
+        var helpSend = document.createElement('button');
+        helpSend.className = 'btn primary small';
+        helpSend.type = 'button';
+        helpSend.textContent = 'ابعت';
+        helpSend.addEventListener('click', function () { sendHelp(req.requestId, helpInput, helpSend); });
+        helpBtn.addEventListener('click', function () {
+            helpBox.hidden = !helpBox.hidden;
+            if (!helpBox.hidden) { helpInput.focus(); }
+        });
+        helpBox.appendChild(helpInput);
+        helpBox.appendChild(helpSend);
+        helpRow.appendChild(helpBtn);
+        card.appendChild(helpRow);
+        card.appendChild(helpBox);
 
         wrap.appendChild(card);
     });
