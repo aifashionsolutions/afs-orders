@@ -190,10 +190,21 @@ function signIn() {
             .then(function (json) {
                 el('btn-login').disabled = false;
                 if (!json || json.ok === false) {
-                    el('login-error').textContent = 'الكود مش مظبوط. كلّم المصور لو الكود مش معاك.';
+                    var reason = (json && json.reason) || '';
+                    if (reason === 'locked') {
+                        el('login-error').textContent = 'الكود مش مفعّل، كلّم المصور.';
+                        showRefresh(false);
+                    } else if (reason === 'notfound') {
+                        el('login-error').textContent = 'الكود لسه بيتفعّل — جرّب بعد دقيقة.';
+                        showRefresh(true);
+                    } else {
+                        el('login-error').textContent = 'الكود مش مظبوط. كلّم المصور لو الكود مش معاك.';
+                        showRefresh(false);
+                    }
                     el('login-error').hidden = false;
                     return;
                 }
+                showRefresh(false);
                 enter(norm(json.client || 'العميل'), code);
                 setRemaining(typeof json.remaining === 'number' ? json.remaining : null);
             })
@@ -214,6 +225,11 @@ function signIn() {
     };
 
     localFallback();
+}
+
+function showRefresh(on) {
+    var btn = el('btn-refresh-clients');
+    if (btn) { btn.hidden = !on; }
 }
 
 function signOut() {
@@ -508,7 +524,16 @@ function loadRequests() {
         .then(function (response) { return response.json(); })
         .then(function (json) {
             refreshing = false;
-            if (!json || json.ok === false) { renderRequests([]); return; }
+            if (!json || json.ok === false) {
+                if (json && json.reason === 'locked') {
+                    signOut();
+                    el('login-error').textContent = 'الكود مش مفعّل، كلّم المصور.';
+                    el('login-error').hidden = false;
+                    return;
+                }
+                renderRequests([]);
+                return;
+            }
             renderRequests(json.requests || []);
         })
         .catch(function () { refreshing = false; });
@@ -859,6 +884,7 @@ function resetForm() {
 }
 
 el('btn-login').addEventListener('click', signIn);
+if (el('btn-refresh-clients')) { el('btn-refresh-clients').addEventListener('click', signIn); }
 el('in-code').addEventListener('keydown', function (event) { if (event.key === 'Enter') { signIn(); } });
 el('btn-logout').addEventListener('click', signOut);
 el('btn-reset').addEventListener('click', resetForm);
