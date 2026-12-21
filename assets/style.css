@@ -161,3 +161,25 @@ h1, h2, h3 { letter-spacing: 0; }
 .poster.img-failed .poster-btn { background: #f3efe6; border-radius: 8px; }
 .poster.img-failed img { display: none; }
 .poster.img-failed .poster-zoom { display: none; }
+
+
+/* ===== لوحة إنتاج العميل ===== */
+.tabs { display: flex; gap: 8px; margin: 14px 0 18px; border-bottom: 1px solid var(--hairline); padding-bottom: 10px; }
+.tab { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 15px;
+       padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+.tab.on { background: var(--navy); color: var(--cream); }
+.req-list { display: grid; gap: 12px; }
+.req { background: var(--card); border: 1px solid var(--hairline); border-radius: 14px; padding: 14px; }
+.req-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.req-code { font-weight: 700; font-size: 16px; }
+.pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; }
+.pill.st-wait { background: #FBF3E2; color: #8A6216; border-color: #E8D6A8; }
+.pill.st-ready { background: #E8F1FB; color: #14406E; border-color: #BCD4EE; }
+.pill.st-ok { background: #E7F4EC; color: #1F7A4D; border-color: #BFE0CC; }
+.pill.st-bad { background: #FBEAEA; color: #8A1F1F; border-color: #EEC4C4; }
+.req-meta { margin: 2px 0; font-size: 13px; color: var(--ink-2); }
+.req-date { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); }
+.req-poster { display: block; width: 100%; max-width: 260px; height: auto; margin: 10px 0 0;
+              border-radius: 10px; border: 1px solid var(--hairline); }
+.req-actions { margin-top: 10px; }
+.req-actions .btn { width: auto; }
