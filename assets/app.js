@@ -780,6 +780,14 @@ function submitRequest() {
     if (sending) { return; }
     var code = norm(el('in-suit').value);
     el('code-error').hidden = true;
+    el('sizes-error').hidden = true;
+    var sizesValue = norm(el('in-sizes').value);
+    if (!sizesValue) {
+        el('sizes-error').hidden = false;
+        setStatus('اكتب المقاسات الأول.', 'bad');
+        switchTab('new');
+        return;
+    }
     var hasDesc = !!norm(el('in-details').value);
     if (!hasDesc && !photos.length) {
         setStatus('اكتب وصف الصورة أو ارفع صور الطقم الأول.', 'bad');
@@ -933,6 +941,7 @@ el('poster-modal').addEventListener('click', function (event) {
     if (event.target === el('poster-modal')) { el('poster-modal').hidden = true; }
 });
 
+el('in-sizes').addEventListener('input', function () { el('sizes-error').hidden = true; });
 el('btn-add-photo').addEventListener('click', function () { el('in-photos').click(); });
 el('in-photos').addEventListener('change', function (event) {
     var file = event.target.files && event.target.files[0];
