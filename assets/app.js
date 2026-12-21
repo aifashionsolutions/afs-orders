@@ -544,7 +544,8 @@ function renderRequests(list) {
         var meta2 = document.createElement('p');
         meta2.className = 'req-meta';
         meta2.textContent = 'اللوكيشن: ' + (req.location || '—') + ' · القالب: ' + (req.template || '—') +
-            (req.pose ? (' · وضعية ' + req.pose) : '') + (req.photos ? (' · ' + req.photos + ' صورة') : '');
+            (req.poseText ? (' · ' + req.poseText) : (req.pose ? (' · وضعية ' + req.pose) : '')) +
+            (req.photos ? (' · ' + req.photos + ' صورة') : '');
 
         var date = document.createElement('p');
         date.className = 'req-date';
