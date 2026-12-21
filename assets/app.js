@@ -571,7 +571,7 @@ function renderRequests(list) {
             preview.className = 'req-poster';
             preview.alt = 'معاينة البوستر';
             card.appendChild(preview);
-            fetchPosterData(req.requestId).then(function (dataUrl) {
+            fetchPosterData(req.requestId, 'thumb').then(function (dataUrl) {
                 if (dataUrl) { preview.src = dataUrl; }
             });
         }
@@ -661,8 +661,10 @@ function renderRequests(list) {
     });
 }
 
-function fetchPosterData(requestId) {
-    return fetch(ORDER_ENDPOINT + '?posterimg=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId))
+function fetchPosterData(requestId, size) {
+    var q = ORDER_ENDPOINT + '?posterimg=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId);
+    if (size === 'thumb') { q += '&thumb=1'; }
+    return fetch(q)
         .then(function (r) { return r.json(); })
         .then(function (json) { return (json && json.ok && json.dataUrl) ? json.dataUrl : ''; })
         .catch(function () { return ''; });
