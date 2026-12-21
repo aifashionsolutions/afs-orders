@@ -400,8 +400,8 @@ function switchTab(name) {
 
 function statusLabel(value) {
     var v = String(value || '').toLowerCase();
-    if (v === 'ready' || v === 'جاهز') { return ['جاهز', 'st-ready']; }
-    if (v === 'approved' || v === 'معتمد') { return ['معتمد', 'st-ok']; }
+    if (v === 'preview' || v === 'ready' || v === 'جاهز') { return ['جاهز للمعاينة', 'st-ready']; }
+    if (v === 'approved' || v === 'معتمد') { return ['معتمد ومُرسل', 'st-ok']; }
     if (v === 'needs_edit' || v === 'تعديل') { return ['محتاج تعديل', 'st-bad']; }
     return ['قيد التنفيذ', 'st-wait'];
 }
@@ -461,30 +461,48 @@ function renderRequests(list) {
         card.appendChild(meta2);
         card.appendChild(date);
 
+        var st = String(req.status || '').toLowerCase();
         var emailStatus = String(req.email_status || '').toLowerCase();
+        var isPreview = st === 'preview' || st === 'ready';
+
+        if (isPreview && req.poster_url) {
+            var preview = document.createElement('img');
+            preview.className = 'req-poster';
+            preview.loading = 'lazy';
+            preview.alt = 'معاينة البوستر';
+            preview.src = req.poster_url;
+            card.appendChild(preview);
+        }
+
         var line = document.createElement('p');
         line.className = 'req-hint';
-        if (String(req.status || '').toLowerCase() === 'approved') {
-            line.textContent = emailStatus === 'sent' ? 'معتمد — الصورة اتبعتت على إيميلك.' : 'معتمد.';
-        } else if (emailStatus === 'sent') {
-            line.textContent = 'جاهز — الصورة اتبعتت على إيميلك.';
-        } else if (emailStatus === 'failed') {
-            line.textContent = 'جاهز — إرسال الصورة محتاج مراجعة، كلّمنا.';
+        if (st === 'approved') {
+            line.textContent = emailStatus === 'sent'
+                ? 'معتمد ومُرسل — الصورة اتبعتت على إيميلك.'
+                : 'معتمد — جاري إرسال الصورة على إيميلك.';
+        } else if (isPreview) {
+            line.textContent = 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تتبعت على إيميلك.';
         } else {
-            line.textContent = 'جاهز — الصورة قيد الإرسال.';
+            line.textContent = 'قيد التنفيذ.';
         }
         card.appendChild(line);
 
-        if (String(req.status || '').toLowerCase() === 'ready') {
-            var actions = document.createElement('div');
-            actions.className = 'req-actions';
-            var approve = document.createElement('button');
-            approve.className = 'btn primary small';
-            approve.type = 'button';
-            approve.textContent = 'اعتماد';
-            approve.addEventListener('click', function () { approveRequest(req.requestId); });
-            actions.appendChild(approve);
-            card.appendChild(actions);
+        if (isPreview) {
+            var acts = document.createElement('div');
+            acts.className = 'req-actions';
+            var ok = document.createElement('button');
+            ok.className = 'btn primary small';
+            ok.type = 'button';
+            ok.textContent = 'اعتمد وأرسل';
+            ok.addEventListener('click', function () { approveRequest(req.requestId); });
+            var redo = document.createElement('button');
+            redo.className = 'btn ghost small';
+            redo.type = 'button';
+            redo.textContent = 'أعِد التنفيذ';
+            redo.addEventListener('click', function () { redoRequest(req.requestId); });
+            acts.appendChild(ok);
+            acts.appendChild(redo);
+            card.appendChild(acts);
         }
 
         wrap.appendChild(card);
@@ -499,10 +517,25 @@ function approveRequest(requestId) {
     }).then(function (response) { return response.json(); })
       .then(function (json) {
           if (!json || json.ok === false) { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); return; }
-          setDashStatus('تم اعتماد الطلب.', 'good');
+          setDashStatus('تم الاعتماد — هيتبعت على إيميلك.', 'good');
           loadRequests();
       })
       .catch(function () { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); });
+}
+
+function redoRequest(requestId) {
+    var note = window.prompt('إيه اللي تحبه يتغير في الصورة؟ (اختياري)') || '';
+    return fetch(ORDER_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'redo', client_code: clientCode, requestId: requestId, note: note })
+    }).then(function (response) { return response.json(); })
+      .then(function (json) {
+          if (!json || json.ok === false) { setDashStatus('ما قدرناش نسجل طلب الإعادة. جرّب تاني.', 'bad'); return; }
+          setDashStatus('تم إرسال طلب الإعادة — الطلب رجع قيد التنفيذ.', 'good');
+          loadRequests();
+      })
+      .catch(function () { setDashStatus('ما قدرناش نسجل طلب الإعادة. جرّب تاني.', 'bad'); });
 }
 
 function requestPayload(photoList) {
