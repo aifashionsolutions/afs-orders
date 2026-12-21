@@ -146,6 +146,7 @@ function showForm(client) {
     el('intro').textContent = 'اختار «طلب جديد» عشان ترفع طقمك، وتابع طلباتك وصورك من «طلباتي».';
     el('client-label').textContent = client;
     renderLibraries();
+    loadPoses();
     switchTab('orders');
 }
 
@@ -421,23 +422,24 @@ function loadPoses() {
             pc.innerHTML = '';
             var queue = [];
             json.poses.forEach(function (item) {
+                var n = item.n || item.code;
                 var button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'chip model';
-                button.dataset.pose = String(item.code);
+                button.dataset.pose = String(n);
                 var image = document.createElement('img');
-                image.alt = 'وضعية ' + item.code;
-                image.loading = 'lazy';
+                image.alt = 'وضعية ' + n;
+                image.decoding = 'async';
+                if (item.dataUrl) { image.src = item.dataUrl; }
                 var label = document.createElement('span');
                 label.className = 'model-name';
-                label.textContent = 'وضعية ' + item.code;
+                var pose = POSES.filter(function (p) { return String(p.n) === String(n); })[0];
+                label.textContent = pose ? (pose.n + '. ' + pose.name) : ('وضعية ' + n);
                 button.appendChild(image);
                 button.appendChild(label);
                 pc.appendChild(button);
-                queue.push({ code: item.code, img: image });
             });
-            loadPoseImages(queue);
-            if (!state.pose) { state.pose = String(json.poses[0].code); }
+            if (!state.pose) { state.pose = String(json.poses[0].n || json.poses[0].code); }
             renderChips();
         })
         .catch(function () {});
