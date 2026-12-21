@@ -532,6 +532,7 @@ function switchTab(name) {
     });
     el('pane-orders').hidden = name !== 'orders';
     el('pane-new').hidden = name !== 'new';
+    el('pane-terms').hidden = name !== 'terms';
     if (name === 'orders') { loadRequests(); }
 }
 
