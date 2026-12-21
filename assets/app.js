@@ -192,9 +192,16 @@ function setRemaining(value) {
     badge.textContent = value > 0 ? 'باقي لك ' + value : 'رصيدك خلص';
 }
 
+function codeShapeOk(value) { return /^[A-Za-z0-9]{2,12}$/.test(String(value || '').trim()); }
+
 function signIn() {
     var code = norm(el('in-code').value);
     if (!code) { el('login-error').hidden = false; return; }
+    if (!codeShapeOk(code)) {
+        el('login-error').textContent = 'الكود أرقام وحروف إنجليزي بس';
+        el('login-error').hidden = false;
+        return;
+    }
     if (ORDER_ENDPOINT) {
         el('login-error').hidden = true;
         el('btn-login').disabled = true;
