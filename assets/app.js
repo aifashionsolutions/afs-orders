@@ -536,6 +536,13 @@ function renderRequests(list) {
         card.appendChild(date);
 
         var st = String(req.status || '').toLowerCase();
+        if (req.description) {
+            var desc = document.createElement('p');
+            desc.className = 'req-desc';
+            desc.textContent = req.description;
+            card.appendChild(desc);
+        }
+
         var emailStatus = String(req.email_status || '').toLowerCase();
         var isPreview = st === 'preview' || st === 'ready';
 
@@ -721,14 +728,10 @@ function requestPayload(photoList) {
 function submitRequest() {
     if (sending) { return; }
     var code = norm(el('in-suit').value);
-    if (!code) {
-        el('code-error').hidden = false;
-        switchTab('new');
-        return;
-    }
     el('code-error').hidden = true;
-    if (!norm(el('in-sizes').value)) {
-        setStatus('اكتب المقاسات الأول — الطلب ما يتبعتش من غير مقاسات.', 'bad');
+    var hasDesc = !!norm(el('in-details').value);
+    if (!hasDesc && !photos.length) {
+        setStatus('اكتب وصف الصورة أو ارفع صور الطقم الأول.', 'bad');
         switchTab('new');
         return;
     }
@@ -742,8 +745,10 @@ function submitRequest() {
         }
     }
     el('email-error').hidden = true;
-    if (!state.pose) { setStatus('اختار وضعية الصورة الرئيسية الأول.', 'bad'); switchTab('new'); return; }
-    if (poseSlots() > 1 && !state.pose2) { setStatus('اختار وضعية الصورة التفرعية كمان.', 'bad'); switchTab('new'); return; }
+    if (photos.length) {
+        if (!state.pose) { setStatus('اختار وضعية الصورة الرئيسية الأول.', 'bad'); switchTab('new'); return; }
+        if (poseSlots() > 1 && !state.pose2) { setStatus('اختار وضعية الصورة التفرعية كمان.', 'bad'); switchTab('new'); return; }
+    }
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
 
     sending = true;
