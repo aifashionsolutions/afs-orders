@@ -477,15 +477,31 @@ function renderRequests(list) {
         var line = document.createElement('p');
         line.className = 'req-hint';
         if (st === 'approved') {
-            line.textContent = emailStatus === 'sent'
-                ? 'معتمد ومُرسل — الصورة اتبعتت على إيميلك.'
-                : 'معتمد — جاري إرسال الصورة على إيميلك.';
+            if (req.email) {
+                line.textContent = emailStatus === 'sent'
+                    ? 'معتمد ومُرسل — الصورة اتبعتت على إيميلك.'
+                    : 'معتمد — جاري إرسال الصورة على إيميلك.';
+            } else {
+                line.textContent = 'معتمد — نزّل الصورة.';
+            }
         } else if (isPreview) {
             line.textContent = 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تتبعت على إيميلك.';
         } else {
             line.textContent = 'قيد التنفيذ.';
         }
         card.appendChild(line);
+
+        if (st === 'approved' && !req.email && req.poster_url) {
+            var dlRow = document.createElement('div');
+            dlRow.className = 'req-actions';
+            var dlBtn = document.createElement('button');
+            dlBtn.className = 'btn primary small';
+            dlBtn.type = 'button';
+            dlBtn.textContent = 'تحميل الصورة';
+            dlBtn.addEventListener('click', function () { downloadPoster(req.poster_url, dlBtn); });
+            dlRow.appendChild(dlBtn);
+            card.appendChild(dlRow);
+        }
 
         if (isPreview) {
             var acts = document.createElement('div');
@@ -526,6 +542,36 @@ function approveRequest(requestId) {
           loadRequests();
       })
       .catch(function () { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); });
+}
+
+function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name || 'poster.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+function downloadPoster(url, button) {
+    if (!url) { return; }
+    if (button) { button.disabled = true; }
+    setDashStatus('جاري تجهيز الصورة…', 'wait');
+    fetch(url, { mode: 'cors', credentials: 'omit' })
+        .then(function (response) {
+            if (!response.ok) { throw new Error('bad'); }
+            return response.blob();
+        })
+        .then(function (blob) {
+            saveBlob(blob, 'poster.jpg');
+            setDashStatus('تم التحميل.', 'good');
+        })
+        .catch(function () {
+            window.open(url, '_blank');
+            setDashStatus('لو التحميل ما بدأش، الصورة اتفتحت في تاب جديد.', 'wait');
+        });
 }
 
 function redoRequest(requestId, noteText) {
@@ -597,11 +643,13 @@ function submitRequest() {
         return;
     }
     var email = norm(el('in-email').value).toLowerCase();
-    var at = email.indexOf('@');
-    if (!email || at < 1 || email.indexOf('.', at) < at + 2 || /\s/.test(email)) {
-        el('email-error').hidden = false;
-        switchTab('new');
-        return;
+    if (email) {
+        var at = email.indexOf('@');
+        if (at < 1 || email.indexOf('.', at) < at + 2 || /\s/.test(email)) {
+            el('email-error').hidden = false;
+            switchTab('new');
+            return;
+        }
     }
     el('email-error').hidden = true;
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
