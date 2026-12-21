@@ -216,3 +216,5 @@ h1, h2, h3 { letter-spacing: 0; }
 
 .terms-list { margin: 0 0 12px; padding-inline-start: 20px; line-height: 1.9; font-size: 14px; color: var(--brand-navy); }
 .terms-list li { margin-bottom: 8px; }
+
+.help-box[hidden] { display: none; }
