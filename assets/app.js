@@ -397,6 +397,7 @@ function renderLibraries() {
 var posesLoaded = false;
 
 function poseSlots() {
+    // قالب ١ (خانتين صور) = وضعيتين. قالب ٢ وقالب «بوستر صورة واحدة» = وضعية واحدة.
     return state.templateFull === 'بوستر رقم واحد (A4)' ? 2 : 1;
 }
 
