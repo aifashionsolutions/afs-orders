@@ -493,6 +493,7 @@ function renderRequests(list) {
         code.className = 'req-code';
         code.textContent = req.code ? ('طقم ' + req.code) : 'طلب بدون كود';
         var st = statusLabel(req.status);
+        if (String(req.status || '').toLowerCase() === 'approved' && !req.email) { st = ['معتمد', 'st-ok']; }
         var pill = document.createElement('span');
         pill.className = 'pill ' + st[1];
         pill.textContent = st[0];
@@ -543,7 +544,9 @@ function renderRequests(list) {
                 line.textContent = 'معتمد — نزّل الصورة.';
             }
         } else if (isPreview) {
-            line.textContent = 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تتبعت على إيميلك.';
+            line.textContent = req.email
+                ? 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تتبعت على إيميلك.'
+                : 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تنزّلها.';
         } else if (st === 'delivered') {
             line.textContent = 'مُسلَّم.';
         } else {
@@ -582,7 +585,7 @@ function renderRequests(list) {
             ok.className = 'btn primary small';
             ok.type = 'button';
             ok.textContent = 'اعتمد وأرسل';
-            ok.addEventListener('click', function () { approveRequest(req.requestId); });
+            ok.addEventListener('click', function () { approveRequest(req.requestId, !!req.email); });
             var note = document.createElement('input');
             note.type = 'text';
             note.className = 'req-note';
@@ -602,7 +605,7 @@ function renderRequests(list) {
     });
 }
 
-function approveRequest(requestId) {
+function approveRequest(requestId, hasEmail) {
     return fetch(ORDER_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -610,7 +613,7 @@ function approveRequest(requestId) {
     }).then(function (response) { return response.json(); })
       .then(function (json) {
           if (!json || json.ok === false) { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); return; }
-          setDashStatus('تم الاعتماد — هيتبعت على إيميلك.', 'good');
+          setDashStatus(hasEmail ? 'تم الاعتماد — هيتبعت على إيميلك.' : 'تم الاعتماد — تقدر تنزّل الصورة.', 'good');
           loadRequests();
       })
       .catch(function () { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); });
