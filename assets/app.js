@@ -185,7 +185,7 @@ function signIn() {
     if (ORDER_ENDPOINT) {
         el('login-error').hidden = true;
         el('btn-login').disabled = true;
-        fetch(ORDER_ENDPOINT + '?login=1&code=' + encodeURIComponent(code))
+        fetch(ORDER_ENDPOINT + '?login=1&code=' + encodeURIComponent(code) + '&_t=' + Date.now(), { cache: 'no-store' })
             .then(function (response) { return response.json(); })
             .then(function (json) {
                 el('btn-login').disabled = false;
@@ -435,7 +435,7 @@ function loadPoseImages(queue, tries) {
     tries = tries || 0;
     if (!queue.length) { return; }
     var item = queue[0];
-    fetch(ORDER_ENDPOINT + '?pose=' + encodeURIComponent(item.code) + '&client_code=' + encodeURIComponent(clientCode))
+    fetch(ORDER_ENDPOINT + '?pose=' + encodeURIComponent(item.code) + '&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (res) {
             if (res && res.dataUrl) { item.img.src = res.dataUrl; }
@@ -454,7 +454,7 @@ function loadPoses(tries) {
     tries = tries || 0;
     if (!clientCode || posesLoaded || !ORDER_ENDPOINT) { return; }
     posesLoaded = true;
-    fetch(ORDER_ENDPOINT + '?poses=1&client_code=' + encodeURIComponent(clientCode))
+    fetch(ORDER_ENDPOINT + '?poses=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (json) {
             if (!json || json.ok === false || !json.poses || !json.poses.length) {
@@ -520,7 +520,7 @@ function statusLabel(value) {
 function loadRequests() {
     if (!clientCode || refreshing || !ORDER_ENDPOINT) { return Promise.resolve(); }
     refreshing = true;
-    return fetch(ORDER_ENDPOINT + '?requests=1&client_code=' + encodeURIComponent(clientCode))
+    return fetch(ORDER_ENDPOINT + '?requests=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
         .then(function (response) { return response.json(); })
         .then(function (json) {
             refreshing = false;
@@ -685,7 +685,7 @@ function renderRequests(list) {
 function fetchPosterData(requestId, size) {
     var q = ORDER_ENDPOINT + '?posterimg=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId);
     if (size === 'thumb') { q += '&thumb=1'; }
-    return fetch(q)
+    return fetch(q + '&_t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (json) { return (json && json.ok && json.dataUrl) ? json.dataUrl : ''; })
         .catch(function () { return ''; });
