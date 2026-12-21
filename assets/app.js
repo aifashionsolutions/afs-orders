@@ -1210,9 +1210,9 @@ if (el('poster-modal')) { el('poster-modal').addEventListener('click', function 
 
 el('btn-add-photo').addEventListener('click', function () { el('in-photos').click(); });
 el('in-photos').addEventListener('change', function (event) {
-    var file = event.target.files && event.target.files[0];
-    addPhoto(file);
+    var picked = event.target.files ? Array.prototype.slice.call(event.target.files) : [];
     event.target.value = '';
+    picked.forEach(function (file) { addPhoto(file); });
 });
 
 Array.prototype.forEach.call(document.querySelectorAll('#loc-chips img, #tpl-chips img'), function (img) {
