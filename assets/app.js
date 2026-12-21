@@ -54,7 +54,7 @@ var state = {
     template: 'بوستر رقم واحد',
     templateFull: 'بوستر رقم واحد (A4)',
     girl: 'ليلى',
-    pose: 12
+    pose: ''
 };
 
 var el = function (id) { return document.getElementById(id); };
@@ -146,6 +146,7 @@ function showForm(client) {
     el('intro').textContent = 'اختار «طلب جديد» عشان ترفع طقمك، وتابع طلباتك وصورك من «طلباتي».';
     el('client-label').textContent = client;
     renderLibraries();
+    loadPoses();
     switchTab('orders');
 }
 
@@ -388,6 +389,42 @@ function renderLibraries() {
     renderChips();
 }
 
+var posesLoaded = false;
+
+function loadPoses() {
+    if (!clientCode || posesLoaded || !ORDER_ENDPOINT) { return; }
+    posesLoaded = true;
+    fetch(ORDER_ENDPOINT + '?poses=1&client_code=' + encodeURIComponent(clientCode))
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            if (!json || json.ok === false || !json.poses || !json.poses.length) { return; }
+            var pc = el('pose-chips');
+            pc.innerHTML = '';
+            json.poses.forEach(function (item) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'chip model';
+                button.dataset.pose = String(item.code);
+                var image = document.createElement('img');
+                image.alt = 'وضعية ' + item.code;
+                image.loading = 'lazy';
+                var label = document.createElement('span');
+                label.className = 'model-name';
+                label.textContent = 'وضعية ' + item.code;
+                button.appendChild(image);
+                button.appendChild(label);
+                pc.appendChild(button);
+                fetch(ORDER_ENDPOINT + '?pose=' + encodeURIComponent(item.code) + '&client_code=' + encodeURIComponent(clientCode))
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) { if (res && res.dataUrl) { image.src = res.dataUrl; } })
+                    .catch(function () {});
+            });
+            if (!state.pose) { state.pose = String(json.poses[0].code); }
+            renderChips();
+        })
+        .catch(function () {});
+}
+
 function switchTab(name) {
     currentTab = name;
     Array.prototype.forEach.call(el('dash-tabs').querySelectorAll('.tab'), function (tab) {
@@ -620,7 +657,7 @@ function requestPayload(photoList) {
         colorCount: state.mode === 'multi' ? Number(state.count) : 1,
         location: state.location,
         template: state.templateFull,
-        mainPose: Number(state.pose) || 0,
+        mainPose: state.pose || '',
         secondaryPose: 0,
         groupSlots: [],
         backPrint: false,
@@ -752,7 +789,7 @@ el('model-chips').addEventListener('click', function (event) {
 el('pose-chips').addEventListener('click', function (event) {
     var chip = event.target.closest('.chip');
     if (!chip) { return; }
-    state.pose = Number(chip.dataset.pose);
+    state.pose = String(chip.dataset.pose);
     renderChips();
 });
 
