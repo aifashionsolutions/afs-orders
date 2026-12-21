@@ -549,10 +549,11 @@ function renderRequests(list) {
         if (isPreview && req.poster_url) {
             var preview = document.createElement('img');
             preview.className = 'req-poster';
-            preview.loading = 'lazy';
             preview.alt = 'معاينة البوستر';
-            preview.src = req.poster_url;
             card.appendChild(preview);
+            fetchPosterData(req.requestId).then(function (dataUrl) {
+                if (dataUrl) { preview.src = dataUrl; }
+            });
         }
 
         var line = document.createElement('p');
@@ -583,7 +584,20 @@ function renderRequests(list) {
             dlBtn.className = 'btn primary small';
             dlBtn.type = 'button';
             dlBtn.textContent = 'تحميل الصورة';
-            dlBtn.addEventListener('click', function () { downloadPoster(req.poster_url, dlBtn); });
+            dlBtn.addEventListener('click', function () {
+                if (dlBtn.disabled) { return; }
+                dlBtn.disabled = true;
+                setDashStatus('جاري تجهيز الصورة…', 'wait');
+                fetchPosterData(req.requestId).then(function (dataUrl) {
+                    if (!dataUrl) { dlBtn.disabled = false; setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad'); return; }
+                    saveBlob(dataUrlToBlob(dataUrl), 'poster-' + req.requestId + '.jpg');
+                    fetch(ORDER_ENDPOINT, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: req.requestId })
+                    }).then(function () { setDashStatus('تم التحميل.', 'good'); }).catch(function () {});
+                });
+            });
             dlRow.appendChild(dlBtn);
             card.appendChild(dlRow);
         }
@@ -625,6 +639,22 @@ function renderRequests(list) {
 
         wrap.appendChild(card);
     });
+}
+
+function fetchPosterData(requestId) {
+    return fetch(ORDER_ENDPOINT + '?posterimg=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId))
+        .then(function (r) { return r.json(); })
+        .then(function (json) { return (json && json.ok && json.dataUrl) ? json.dataUrl : ''; })
+        .catch(function () { return ''; });
+}
+
+function dataUrlToBlob(dataUrl) {
+    var parts = String(dataUrl).split(',');
+    var mime = ((parts[0] || '').match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    var bin = atob(parts[1] || '');
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i += 1) { bytes[i] = bin.charCodeAt(i); }
+    return new Blob([bytes], { type: mime });
 }
 
 function approveRequest(requestId, hasEmail) {
