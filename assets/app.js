@@ -54,7 +54,8 @@ var state = {
     template: 'بوستر رقم واحد',
     templateFull: 'بوستر رقم واحد (A4)',
     girl: 'ليلى',
-    pose: ''
+    pose: '',
+    pose2: ''
 };
 
 var el = function (id) { return document.getElementById(id); };
@@ -126,7 +127,11 @@ function renderChips() {
     var mc = el('model-chips');
     if (mc) { setChipGroup(mc, function (chip) { return chip.dataset.girl === state.girl; }); }
     var pc = el('pose-chips');
-    if (pc) { setChipGroup(pc, function (chip) { return Number(chip.dataset.pose) === Number(state.pose); }); }
+    if (pc) { setChipGroup(pc, function (chip) { return String(chip.dataset.pose) === String(state.pose); }); }
+    var pc2 = el('pose2-chips');
+    if (pc2) { setChipGroup(pc2, function (chip) { return String(chip.dataset.pose) === String(state.pose2); }); }
+    var p2w = el('pose2-wrap');
+    if (p2w) { p2w.hidden = poseSlots() < 2; }
     el('count-wrap').hidden = state.mode !== 'multi';
     el('loc-sub').textContent = state.locationSub;
 }
@@ -391,6 +396,10 @@ function renderLibraries() {
 
 var posesLoaded = false;
 
+function poseSlots() {
+    return state.templateFull === 'بوستر رقم واحد (A4)' ? 2 : 1;
+}
+
 // صور الوضعيات بتتحمّل واحدة ورا التانية — الجسر ما بيحبّش الطلبات المتوازية.
 function loadPoseImages(queue, tries) {
     tries = tries || 0;
@@ -419,7 +428,9 @@ function loadPoses() {
         .then(function (json) {
             if (!json || json.ok === false || !json.poses || !json.poses.length) { return; }
             var pc = el('pose-chips');
+            var pc2 = el('pose2-chips');
             pc.innerHTML = '';
+            if (pc2) { pc2.innerHTML = ''; }
             var queue = [];
             json.poses.forEach(function (item) {
                 var n = item.n || item.code;
@@ -438,6 +449,10 @@ function loadPoses() {
                 button.appendChild(image);
                 button.appendChild(label);
                 pc.appendChild(button);
+                if (pc2) {
+                    var b2 = button.cloneNode(true);
+                    pc2.appendChild(b2);
+                }
             });
             if (!state.pose) { state.pose = String(json.poses[0].n || json.poses[0].code); }
             renderChips();
@@ -681,7 +696,7 @@ function requestPayload(photoList) {
         location: state.location,
         template: state.templateFull,
         mainPose: state.pose || '',
-        secondaryPose: 0,
+        secondaryPose: poseSlots() > 1 ? (state.pose2 || '') : '',
         groupSlots: [],
         backPrint: false,
         drawstring: false,
@@ -727,6 +742,8 @@ function submitRequest() {
         }
     }
     el('email-error').hidden = true;
+    if (!state.pose) { setStatus('اختار وضعية الصورة الرئيسية الأول.', 'bad'); switchTab('new'); return; }
+    if (poseSlots() > 1 && !state.pose2) { setStatus('اختار وضعية الصورة التفرعية كمان.', 'bad'); switchTab('new'); return; }
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
 
     sending = true;
@@ -813,6 +830,12 @@ el('pose-chips').addEventListener('click', function (event) {
     var chip = event.target.closest('.chip');
     if (!chip) { return; }
     state.pose = String(chip.dataset.pose);
+    renderChips();
+});
+el('pose2-chips').addEventListener('click', function (event) {
+    var chip = event.target.closest('.chip');
+    if (!chip) { return; }
+    state.pose2 = String(chip.dataset.pose);
     renderChips();
 });
 
