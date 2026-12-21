@@ -118,12 +118,15 @@ function renderChips() {
     setChipGroup(el('mode-chips'), function (chip) { return chip.dataset.mode === state.mode; });
     setChipGroup(el('count-chips'), function (chip) { return chip.dataset.count === state.count; });
     setChipGroup(el('loc-chips'), function (chip) { return chip.dataset.loc === state.location; });
-    Array.prototype.forEach.call(el('tpl-chips').querySelectorAll('.poster'), function (card) {
-        var on = card.dataset.tpl === state.template;
-        card.classList.toggle('on', on);
-        var button = card.querySelector('.poster-btn');
-        if (button) { button.setAttribute('aria-pressed', on ? 'true' : 'false'); }
-    });
+    var tplWrap = el('tpl-chips');
+    if (tplWrap) {
+        Array.prototype.forEach.call(tplWrap.querySelectorAll('.poster'), function (card) {
+            var on = card.dataset.tpl === state.template;
+            card.classList.toggle('on', on);
+            var button = card.querySelector('.poster-btn');
+            if (button) { button.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+        });
+    }
     var mc = el('model-chips');
     if (mc) { setChipGroup(mc, function (chip) { return chip.dataset.girl === state.girl; }); }
     var pc = el('pose-chips');
@@ -407,9 +410,8 @@ function isPlainTemplate() {
 }
 
 function poseSlots() {
-    // قالب ١ (خانتين صور) = وضعيتين. قالب ٢ = وضعية واحدة. قالب الصورة الواحدة = صفر.
-    if (isPlainTemplate()) { return 0; }
-    return state.templateFull === 'بوستر رقم واحد (A4)' ? 2 : 1;
+    // البوسترات اتلغت: النتيجة صورة واحدة كاملة حسب الوصف، فالوضعية واحدة بس.
+    return 1;
 }
 
 // صور الوضعيات بتتحمّل واحدة ورا التانية — الجسر ما بيحبّش الطلبات المتوازية.
@@ -535,33 +537,26 @@ function renderRequests(list) {
         top.appendChild(code);
         top.appendChild(pill);
 
-        var meta1 = document.createElement('p');
-        meta1.className = 'req-meta';
-        meta1.textContent = 'المقاسات: ' + (req.sizes || '—') + ' · ' +
-            ((req.mode === 'group' || req.mode === 'multi') ? ('جماعي ' + (req.girls || '') + ' بنات') : 'فردي') +
-            (req.model ? (' · ' + req.model) : '');
-
-        var meta2 = document.createElement('p');
-        meta2.className = 'req-meta';
-        meta2.textContent = 'اللوكيشن: ' + (req.location || '—') + ' · القالب: ' + (req.template || '—') +
-            (req.poseText ? (' · ' + req.poseText) : (req.pose ? (' · وضعية ' + req.pose) : '')) +
-            (req.photos ? (' · ' + req.photos + ' صورة') : '');
-
         var date = document.createElement('p');
         date.className = 'req-date';
         date.textContent = req.created_at || '';
 
         card.appendChild(top);
-        card.appendChild(meta1);
-        card.appendChild(meta2);
         card.appendChild(date);
 
         var st = String(req.status || '').toLowerCase();
-        if (req.description) {
+        var clientText = req.notes || '';
+        if (clientText) {
             var desc = document.createElement('p');
             desc.className = 'req-desc';
-            desc.textContent = req.description;
+            desc.textContent = 'الوصف: ' + clientText;
             card.appendChild(desc);
+        }
+        if (req.description) {
+            var done = document.createElement('p');
+            done.className = 'req-desc req-done';
+            done.textContent = req.description;
+            card.appendChild(done);
         }
 
         var emailStatus = String(req.email_status || '').toLowerCase();
@@ -755,7 +750,7 @@ function requestPayload(photoList) {
         singleColor: '',
         colorCount: (!isPlainTemplate() && state.mode === 'multi') ? Number(state.count) : 1,
         location: isPlainTemplate() ? '' : (state.location || 'رقم واحد'),
-        template: state.templateFull,
+        template: '',
         mainPose: isPlainTemplate() ? '' : (state.pose || '1'),
         secondaryPose: poseSlots() > 1 ? (state.pose2 || '') : '',
         plainSuitOnly: isPlainTemplate(),
@@ -912,7 +907,8 @@ el('loc-chips').addEventListener('click', function (event) {
     state.locationSub = chip.dataset.sub || '';
     renderChips();
 });
-el('tpl-chips').addEventListener('click', function (event) {
+var tplChipsEl = el('tpl-chips');
+if (tplChipsEl) { tplChipsEl.addEventListener('click', function (event) {
     var card = event.target.closest('.poster');
     if (!card) { return; }
     if (event.target.closest('.poster-zoom')) {
@@ -925,11 +921,11 @@ el('tpl-chips').addEventListener('click', function (event) {
     state.template = card.dataset.tpl;
     state.templateFull = card.dataset.full || card.dataset.tpl;
     renderChips();
-});
-el('poster-modal-close').addEventListener('click', function () { el('poster-modal').hidden = true; });
-el('poster-modal').addEventListener('click', function (event) {
+}); }
+if (el('poster-modal-close')) { el('poster-modal-close').addEventListener('click', function () { el('poster-modal').hidden = true; }); }
+if (el('poster-modal')) { el('poster-modal').addEventListener('click', function (event) {
     if (event.target === el('poster-modal')) { el('poster-modal').hidden = true; }
-});
+}); }
 
 el('btn-add-photo').addEventListener('click', function () { el('in-photos').click(); });
 el('in-photos').addEventListener('change', function (event) {
