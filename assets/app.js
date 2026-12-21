@@ -181,15 +181,36 @@ function enter(name, code) {
     el('in-code').value = '';
     clientName = norm(name);
     clientCode = code;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ name: clientName, code: clientCode })); } catch (e) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ name: clientName, code: clientCode, remaining: lastRemaining })); } catch (e) {}
     showForm(clientName);
+}
+
+var lastRemaining = null;
+function persistSession() {
+    if (!clientCode) { return; }
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ name: clientName, code: clientCode, remaining: lastRemaining }));
+    } catch (e) {}
 }
 
 function setRemaining(value) {
     var badge = el('remaining');
     if (typeof value !== 'number') { badge.hidden = true; return; }
+    lastRemaining = value;
     badge.hidden = false;
     badge.textContent = value > 0 ? 'باقي لك ' + value : 'رصيدك خلص';
+    persistSession();
+}
+
+// تحديث الرصيد من الجسر (بعد إعادة تحميل الصفحة مفيش رد login، فبنسأل stats).
+function refreshRemaining() {
+    if (!clientCode || !ORDER_ENDPOINT) { return; }
+    fetch(ORDER_ENDPOINT + '?stats=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            if (json && json.ok && typeof json.remaining === 'number') { setRemaining(json.remaining); }
+        })
+        .catch(function () {});
 }
 
 function codeShapeOk(value) { return /^[A-Za-z0-9]{2,12}$/.test(String(value || '').trim()); }
@@ -578,8 +599,7 @@ function loadRequests() {
                 renderRequests([]);
                 return;
             }
-            renderRequests(json.requests || []);
-            loadHelp();
+            loadHelp().then(function () { renderRequests(json.requests || []); });
         })
         .catch(function () { refreshing = false; });
 }
@@ -668,6 +688,7 @@ function downloadAllApproved(list, button) {
                     body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: r.requestId })
                 }).catch(function () {});
             });
+            refreshRemaining();
             loadRequests();
             return;
         }
@@ -686,14 +707,12 @@ function downloadAllApproved(list, button) {
     next();
 }
 
+// بترجّع البيانات بس — الرسم بيحصل مرة واحدة في loadRequests عشان ما يتعملش render مزدوج.
 function loadHelp() {
-    if (!clientCode || !ORDER_ENDPOINT) { return; }
-    fetch(ORDER_ENDPOINT + '?helplist=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
+    if (!clientCode || !ORDER_ENDPOINT) { return Promise.resolve(); }
+    return fetch(ORDER_ENDPOINT + '?helplist=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
-        .then(function (json) {
-            helpList = (json && json.ok && json.help) ? json.help : [];
-            renderRequests(requests);
-        })
+        .then(function (json) { helpList = (json && json.ok && json.help) ? json.help : []; })
         .catch(function () {});
 }
 
@@ -710,7 +729,7 @@ function sendHelp(requestId, input, button) {
             if (!json || json.ok === false) { setDashStatus('ما قدرناش نبعت الرسالة. جرّب تاني.', 'bad'); return; }
             input.value = '';
             setDashStatus('وصلت رسالتك للمصور — هيجيلك الرد هنا.', 'good');
-            loadHelp();
+            loadRequests();
         })
         .catch(function () { button.disabled = false; setDashStatus('ما قدرناش نبعت الرسالة. جرّب تاني.', 'bad'); });
 }
@@ -844,7 +863,12 @@ function renderRequests(list) {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: req.requestId })
-                    }).then(function () { setDashStatus('تم التحميل.', 'good'); }).catch(function () {});
+                    }).then(function (r) { return r.json(); })
+                      .then(function (json) {
+                          if (json && typeof json.remaining === 'number') { setRemaining(json.remaining); }
+                          setDashStatus('تم التحميل.', 'good');
+                      })
+                      .catch(function () { setDashStatus('تم التحميل.', 'good'); });
                 });
             });
             dlRow.appendChild(dlBtn);
@@ -1328,7 +1352,12 @@ renderShots();
 var saved = null;
 try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
 renderLibraries();
-if (saved && saved.name) { clientName = saved.name; clientCode = saved.code || ''; showForm(saved.name); } else { showLogin(); }
+if (saved && saved.name) {
+    clientName = saved.name; clientCode = saved.code || '';
+    showForm(saved.name);
+    if (typeof saved.remaining === 'number') { setRemaining(saved.remaining); }
+    refreshRemaining();
+} else { showLogin(); }
 setInterval(function () {
     if (clientCode && currentTab === 'orders') { loadRequests(); }
 }, 30000);
