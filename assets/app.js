@@ -391,6 +391,26 @@ function renderLibraries() {
 
 var posesLoaded = false;
 
+// صور الوضعيات بتتحمّل واحدة ورا التانية — الجسر ما بيحبّش الطلبات المتوازية.
+function loadPoseImages(queue, tries) {
+    tries = tries || 0;
+    if (!queue.length) { return; }
+    var item = queue[0];
+    fetch(ORDER_ENDPOINT + '?pose=' + encodeURIComponent(item.code) + '&client_code=' + encodeURIComponent(clientCode))
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            if (res && res.dataUrl) { item.img.src = res.dataUrl; }
+            loadPoseImages(queue.slice(1), 0);
+        })
+        .catch(function () {
+            if (tries < 2) {
+                setTimeout(function () { loadPoseImages(queue, tries + 1); }, 1500);
+            } else {
+                loadPoseImages(queue.slice(1), 0);
+            }
+        });
+}
+
 function loadPoses() {
     if (!clientCode || posesLoaded || !ORDER_ENDPOINT) { return; }
     posesLoaded = true;
@@ -400,6 +420,7 @@ function loadPoses() {
             if (!json || json.ok === false || !json.poses || !json.poses.length) { return; }
             var pc = el('pose-chips');
             pc.innerHTML = '';
+            var queue = [];
             json.poses.forEach(function (item) {
                 var button = document.createElement('button');
                 button.type = 'button';
@@ -414,11 +435,9 @@ function loadPoses() {
                 button.appendChild(image);
                 button.appendChild(label);
                 pc.appendChild(button);
-                fetch(ORDER_ENDPOINT + '?pose=' + encodeURIComponent(item.code) + '&client_code=' + encodeURIComponent(clientCode))
-                    .then(function (r) { return r.json(); })
-                    .then(function (res) { if (res && res.dataUrl) { image.src = res.dataUrl; } })
-                    .catch(function () {});
+                queue.push({ code: item.code, img: image });
             });
+            loadPoseImages(queue);
             if (!state.pose) { state.pose = String(json.poses[0].code); }
             renderChips();
         })
