@@ -191,7 +191,10 @@ function signIn() {
                 el('btn-login').disabled = false;
                 if (!json || json.ok === false) {
                     var reason = (json && json.reason) || '';
-                    if (reason === 'locked') {
+                    if (reason === 'ratelimited') {
+                        el('login-error').textContent = 'محاولات كتير — استنى ١٠ دقايق وجرّب تاني.';
+                        showRefresh(false);
+                    } else if (reason === 'locked') {
                         el('login-error').textContent = 'الكود مش مفعّل، كلّم المصور.';
                         showRefresh(false);
                     } else if (reason === 'notfound') {
@@ -525,6 +528,12 @@ function loadRequests() {
         .then(function (json) {
             refreshing = false;
             if (!json || json.ok === false) {
+                if (json && json.reason === 'ratelimited') {
+                    signOut();
+                    el('login-error').textContent = 'محاولات كتير — استنى ١٠ دقايق وجرّب تاني.';
+                    el('login-error').hidden = false;
+                    return;
+                }
                 if (json && json.reason === 'locked') {
                     signOut();
                     el('login-error').textContent = 'الكود مش مفعّل، كلّم المصور.';
