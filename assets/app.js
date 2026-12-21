@@ -54,6 +54,7 @@ var state = {
     template: 'بوستر رقم واحد',
     templateFull: 'بوستر رقم واحد (A4)',
     girl: 'ليلى',
+    girls: [],
     pose: '',
     pose2: ''
 };
@@ -128,7 +129,12 @@ function renderChips() {
         });
     }
     var mc = el('model-chips');
-    if (mc) { setChipGroup(mc, function (chip) { return chip.dataset.girl === state.girl; }); }
+    if (mc) {
+        setChipGroup(mc, function (chip) {
+            if (state.mode === 'multi') { return state.girls.indexOf(chip.dataset.girl) >= 0; }
+            return chip.dataset.girl === state.girl;
+        });
+    }
     var pc = el('pose-chips');
     if (pc) { setChipGroup(pc, function (chip) { return String(chip.dataset.pose) === String(state.pose); }); }
     var pc2 = el('pose2-chips');
@@ -140,7 +146,13 @@ function renderChips() {
         var node = el(id);
         if (node) { node.hidden = plain; }
     });
-    el('count-wrap').hidden = plain || state.mode !== 'multi';
+    el('count-wrap').hidden = true;
+    var gc = el('girl-count');
+    if (gc) {
+        gc.textContent = state.mode === 'multi'
+            ? ('البنات المختارة (' + groupGirls().length + '): ' + groupGirls().join('، '))
+            : 'الموديل فردي — بنت واحدة.';
+    }
     el('loc-sub').textContent = state.locationSub;
 }
 
@@ -428,6 +440,17 @@ function isPlainTemplate() {
     return state.templateFull === 'بوستر صورة واحدة (A4)';
 }
 
+function groupGirls() {
+    var list = state.girls.slice();
+    if (list.length < 2) {
+        var names = MODELS.map(function (m) { return m.name; });
+        for (var i = 0; i < names.length && list.length < 2; i++) {
+            if (list.indexOf(names[i]) < 0) { list.push(names[i]); }
+        }
+    }
+    return list.slice(0, 6);
+}
+
 function poseSlots() {
     // البوسترات اتلغت: النتيجة صورة واحدة كاملة حسب الوصف، فالوضعية واحدة بس.
     return 1;
@@ -548,11 +571,127 @@ function loadRequests() {
         .catch(function () { refreshing = false; });
 }
 
+var CRC_TABLE = null;
+function crcTable() {
+    if (CRC_TABLE) { return CRC_TABLE; }
+    var t = [];
+    for (var n = 0; n < 256; n += 1) {
+        var c = n;
+        for (var k = 0; k < 8; k += 1) { c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); }
+        t[n] = c >>> 0;
+    }
+    CRC_TABLE = t;
+    return t;
+}
+
+function crc32(bytes) {
+    var t = crcTable();
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i += 1) { c = t[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function zipStore(files) {
+    var parts = [];
+    var central = [];
+    var offset = 0;
+    files.forEach(function (f) {
+        var nameBytes = new TextEncoder().encode(f.name);
+        var crc = crc32(f.bytes);
+        var size = f.bytes.length;
+        var lh = new DataView(new ArrayBuffer(30));
+        lh.setUint32(0, 0x04034b50, true);
+        lh.setUint16(4, 20, true);
+        lh.setUint16(6, 0x0800, true);
+        lh.setUint16(8, 0, true);
+        lh.setUint32(14, crc, true);
+        lh.setUint32(18, size, true);
+        lh.setUint32(22, size, true);
+        lh.setUint16(26, nameBytes.length, true);
+        parts.push(new Uint8Array(lh.buffer), nameBytes, f.bytes);
+        var ch = new DataView(new ArrayBuffer(46));
+        ch.setUint32(0, 0x02014b50, true);
+        ch.setUint16(4, 20, true);
+        ch.setUint16(6, 20, true);
+        ch.setUint16(8, 0x0800, true);
+        ch.setUint32(16, crc, true);
+        ch.setUint32(20, size, true);
+        ch.setUint32(24, size, true);
+        ch.setUint16(28, nameBytes.length, true);
+        ch.setUint32(42, offset, true);
+        central.push(new Uint8Array(ch.buffer), nameBytes);
+        offset += 30 + nameBytes.length + size;
+    });
+    var centralSize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+}
+
+function downloadAllApproved(list, button) {
+    var ready = (list || []).filter(function (r) {
+        return String(r.status || '').toLowerCase() === 'approved' && r.poster_url && !r.email;
+    });
+    if (!ready.length) { return; }
+    button.disabled = true;
+    setDashStatus('جاري تجهيز الصور…', 'wait');
+    var out = [];
+    var idx = 0;
+    function next() {
+        if (idx >= ready.length) {
+            if (!out.length) { button.disabled = false; setDashStatus('مفيش صور جاهزة للتحميل.', 'bad'); return; }
+            var blob = zipStore(out);
+            saveBlob(blob, 'afs-images-' + (clientCode || 'client') + '.zip');
+            setDashStatus('تم تحميل ' + out.length + ' صورة في ملف واحد.', 'good');
+            button.disabled = false;
+            ready.forEach(function (r) {
+                fetch(ORDER_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: r.requestId })
+                }).catch(function () {});
+            });
+            loadRequests();
+            return;
+        }
+        var r = ready[idx];
+        idx += 1;
+        fetchPosterData(r.requestId).then(function (dataUrl) {
+            if (dataUrl) {
+                var blob = dataUrlToBlob(dataUrl);
+                blob.arrayBuffer().then(function (buf) {
+                    out.push({ name: 'image-' + r.requestId + '.jpg', bytes: new Uint8Array(buf) });
+                    next();
+                }).catch(function () { next(); });
+            } else { next(); }
+        }).catch(function () { next(); });
+    }
+    next();
+}
+
 function renderRequests(list) {
     requests = list || [];
     var wrap = el('req-list');
     wrap.innerHTML = '';
     el('req-empty').hidden = requests.length > 0;
+    var readyList = requests.filter(function (r) {
+        return String(r.status || '').toLowerCase() === 'approved' && r.poster_url && !r.email;
+    });
+    if (readyList.length) {
+        var bar = document.createElement('div');
+        bar.className = 'req-actions req-download-all';
+        var allBtn = document.createElement('button');
+        allBtn.className = 'btn primary small';
+        allBtn.type = 'button';
+        allBtn.textContent = 'تحميل الكل (' + readyList.length + ' صور)';
+        allBtn.addEventListener('click', function () { downloadAllApproved(requests, allBtn); });
+        bar.appendChild(allBtn);
+        wrap.appendChild(bar);
+    }
     requests.forEach(function (req) {
         var card = document.createElement('article');
         card.className = 'req';
@@ -782,13 +921,14 @@ function requestPayload(photoList) {
         mode: isPlainTemplate() ? 'single' : state.mode,
         singleModel: (!isPlainTemplate() && state.mode === 'single') ? state.girl : '',
         singleColor: '',
-        colorCount: (!isPlainTemplate() && state.mode === 'multi') ? Number(state.count) : 1,
+        girls: (!isPlainTemplate() && state.mode === 'multi') ? groupGirls() : [],
+        colorCount: (!isPlainTemplate() && state.mode === 'multi') ? groupGirls().length : 1,
         location: isPlainTemplate() ? '' : (state.location || 'رقم واحد'),
         template: '',
         mainPose: isPlainTemplate() ? '' : (state.pose || '1'),
         secondaryPose: poseSlots() > 1 ? (state.pose2 || '') : '',
         plainSuitOnly: isPlainTemplate(),
-        groupSlots: [],
+        groupSlots: (!isPlainTemplate() && state.mode === 'multi') ? groupGirls().map(function (g, i) { return { slot: i + 1, girl: g }; }) : [],
         backPrint: false,
         drawstring: false,
         notes: norm(el('in-details').value),
@@ -885,8 +1025,9 @@ function resetForm() {
     state.sizes = '';
     state.mode = 'single';
     state.count = '4';
-    state.location = 'غير محدد';
-    state.locationSub = 'اختارها المصور';
+    state.girls = [];
+    state.location = 'رقم واحد';
+    state.locationSub = 'استوديو الجبس';
     state.template = 'بوستر رقم واحد';
     state.templateFull = 'بوستر رقم واحد (A4)';
     renderChips();
@@ -907,7 +1048,13 @@ el('dash-tabs').addEventListener('click', function (event) {
 el('model-chips').addEventListener('click', function (event) {
     var chip = event.target.closest('.chip');
     if (!chip) { return; }
-    state.girl = chip.dataset.girl;
+    var name = chip.dataset.girl;
+    if (state.mode === 'multi') {
+        var i = state.girls.indexOf(name);
+        if (i >= 0) { state.girls.splice(i, 1); } else { state.girls.push(name); }
+    } else {
+        state.girl = name;
+    }
     renderChips();
 });
 el('pose-chips').addEventListener('click', function (event) {
@@ -927,6 +1074,7 @@ el('mode-chips').addEventListener('click', function (event) {
     var chip = event.target.closest('.chip');
     if (!chip) { return; }
     state.mode = chip.dataset.mode;
+    if (state.mode === 'multi' && !state.girls.length) { state.girls = [state.girl]; }
     renderChips();
 });
 el('count-chips').addEventListener('click', function (event) {
