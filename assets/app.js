@@ -495,13 +495,18 @@ function renderRequests(list) {
             ok.type = 'button';
             ok.textContent = 'اعتمد وأرسل';
             ok.addEventListener('click', function () { approveRequest(req.requestId); });
+            var note = document.createElement('input');
+            note.type = 'text';
+            note.className = 'req-note';
+            note.placeholder = 'ملاحظة التعديل (اختياري)';
             var redo = document.createElement('button');
             redo.className = 'btn ghost small';
             redo.type = 'button';
             redo.textContent = 'أعِد التنفيذ';
-            redo.addEventListener('click', function () { redoRequest(req.requestId); });
+            redo.addEventListener('click', function () { redoRequest(req.requestId, note.value); });
             acts.appendChild(ok);
             acts.appendChild(redo);
+            card.appendChild(note);
             card.appendChild(acts);
         }
 
@@ -523,8 +528,8 @@ function approveRequest(requestId) {
       .catch(function () { setDashStatus('الاعتماد ما تمش. جرّب تاني.', 'bad'); });
 }
 
-function redoRequest(requestId) {
-    var note = window.prompt('إيه اللي تحبه يتغير في الصورة؟ (اختياري)') || '';
+function redoRequest(requestId, noteText) {
+    var note = norm(noteText || '');
     return fetch(ORDER_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },

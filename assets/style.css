@@ -193,3 +193,5 @@ h1, h2, h3 { letter-spacing: 0; }
 .chip.model .model-name { display: block; padding: 6px 4px; font-size: 13px; color: var(--ink); }
 .chip.model.on { border-color: var(--brand-gold-2); box-shadow: 0 0 0 2px var(--brand-gold); }
 .chip.model.on .model-name { font-weight: 700; }
+.req-note { display: block; width: 100%; margin: 10px 0 0; padding: 10px 12px; font: inherit; font-size: 14px;
+            border: 1px solid var(--hairline); border-radius: 10px; background: var(--card); color: var(--ink); }
