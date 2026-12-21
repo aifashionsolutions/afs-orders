@@ -687,7 +687,7 @@ function renderRequests(list) {
         var allBtn = document.createElement('button');
         allBtn.className = 'btn primary small';
         allBtn.type = 'button';
-        allBtn.textContent = 'تحميل الكل (' + readyList.length + ' صور)';
+        allBtn.textContent = readyList.length === 1 ? 'تحميل الكل (صورة واحدة)' : ('تحميل الكل (' + readyList.length + ' صور)');
         allBtn.addEventListener('click', function () { downloadAllApproved(requests, allBtn); });
         bar.appendChild(allBtn);
         wrap.appendChild(bar);
