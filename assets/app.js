@@ -466,6 +466,35 @@ function renderRequests(list) {
     });
 }
 
+function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name || 'poster.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+function findRequest(requestId) {
+    for (var i = 0; i < requests.length; i += 1) {
+        if (requests[i].requestId === requestId) { return requests[i]; }
+    }
+    return null;
+}
+
+function fetchPosterBlob(requestId) {
+    var req = findRequest(requestId);
+    if (!req || !req.poster_url) { return Promise.resolve(null); }
+    return fetch(req.poster_url, { mode: 'cors', credentials: 'omit' })
+        .then(function (response) {
+            if (!response.ok) { return null; }
+            return response.blob();
+        })
+        .catch(function () { return null; });
+}
+
 function saveDataUrl(dataUrl, name) {
     var parts = String(dataUrl).split(',');
     var meta = parts[0] || '';
@@ -488,15 +517,14 @@ function downloadPoster(requestId, button) {
     if (!requestId) { return; }
     if (button) { button.disabled = true; }
     setDashStatus('جاري تجهيز الصورة…', 'wait');
-    fetch(ORDER_ENDPOINT + '?poster=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId))
-        .then(function (response) { return response.json(); })
-        .then(function (json) {
-            if (!json || json.ok === false || !json.dataUrl) {
+    fetchPosterBlob(requestId)
+        .then(function (blob) {
+            if (!blob) {
                 if (button) { button.disabled = false; }
                 setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad');
                 return;
             }
-            saveDataUrl(json.dataUrl, json.name);
+            saveBlob(blob, 'poster-' + requestId + '.jpg');
             return fetch(ORDER_ENDPOINT, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
