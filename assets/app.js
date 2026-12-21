@@ -217,6 +217,9 @@ function signIn() {
                     } else if (reason === 'locked') {
                         el('login-error').textContent = 'الكود مش مفعّل، كلّم المصور.';
                         showRefresh(false);
+                    } else if (reason === 'code_format') {
+                        el('login-error').textContent = 'الكود أرقام وحروف إنجليزي بس';
+                        showRefresh(false);
                     } else if (reason === 'notfound') {
                         el('login-error').textContent = 'الكود لسه بيتفعّل — جرّب بعد دقيقة.';
                         showRefresh(true);
