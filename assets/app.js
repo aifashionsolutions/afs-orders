@@ -3,7 +3,7 @@
 // جسر الطلبات (Google Apps Script).
 var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbx9R4dg9GNI6m1rEY0ECW-QfefCp5ji2646PtGCidfNGYYE_1KoRbOv0lHKDtGPSqTa/exec';
 
-// قائمة احتياطية بس: العملاء الحقيقيون في الشيت، والدخول بيتحقق من رد الجسر.
+// قائمة احتياطية محلية لو الإرسال مش متاح.
 var CLIENTS = [
     { name: 'اسم العميل', code: '0000' }
 ];
@@ -56,7 +56,7 @@ var refreshing = false;
 var MAX_PHOTOS = 6;                     // زي لوحة الإنتاج
 var SHOT_EDGE = 1600;                   // أقصى عرض للقطة قبل الإرسال
 var SHOT_QUALITY = 0.82;
-var SHOT_MAX_BYTES = 8 * 1024 * 1024;   // الصورة الأكبر من كده الجسر ما بيحفظهاش
+var SHOT_MAX_BYTES = 8 * 1024 * 1024;   // أقصى حجم للقطة الواحدة
 var TOTAL_MAX_BYTES = 12 * 1024 * 1024; // أقصى مجموع للصور في الطلب
 var SHRINK_STEPS = [{ edge: 1200, quality: 0.75 }, { edge: 1000, quality: 0.7 }];
 var photos = [];
@@ -171,7 +171,7 @@ function signIn() {
             })
             .catch(function () {
                 el('btn-login').disabled = false;
-                el('login-error').textContent = 'مش قادر أوصل للسيرفر. جرّب تاني.';
+                el('login-error').textContent = 'مش قادر أدخل دلوقتي. جرّب تاني.';
                 el('login-error').hidden = false;
             });
         return;
@@ -271,7 +271,7 @@ function addPhoto(file) {
     compressShot(file, SHOT_EDGE, SHOT_QUALITY).then(function (result) {
         if (result.error) { showPhotoError(result.error); return; }
         if (shotBytes(result.dataUrl) > SHOT_MAX_BYTES) {
-            showPhotoError('صورة «' + (file.name || 'اللقطة') + '» أكبر من ٨ ميجا بعد الضغط، والجسر مش بيحفظها. جرّب صورة أصغر.');
+            showPhotoError('صورة «' + (file.name || 'اللقطة') + '» أكبر من ٨ ميجا بعد الضغط. جرّب صورة أصغر.');
             return;
         }
         photos.push({ name: file.name || 'لقطة ' + (photos.length + 1), dataUrl: result.dataUrl, file: file });
@@ -304,7 +304,7 @@ function fitPhotos() {
             if (!heavy && shotBytes(shot.dataUrl) > SHOT_MAX_BYTES) { heavy = shot; }
         });
         if (heavy) {
-            return { error: 'صورة «' + heavy.name + '» أكبر من ٨ ميجا، والجسر مش بيحفظها. جرّب صورة أصغر.' };
+            return { error: 'صورة «' + heavy.name + '» أكبر من ٨ ميجا. جرّب صورة أصغر.' };
         }
         if (charsToBytes(totalPhotoChars(photos)) > TOTAL_MAX_BYTES) {
             return { error: 'مجموع الصور أكبر من ١٢ ميجا. احذف لقطة أو جرّب صور أصغر.' };
@@ -314,47 +314,6 @@ function fitPhotos() {
 }
 
 // الرفض لازم يبان قبل الإرسال: كود غلط أو رصيد خلص معناها إن الصور مش هتتحفظ.
-function preflight(code) {
-    return fetch(ORDER_ENDPOINT + '?login=1&code=' + encodeURIComponent(clientCode || code))
-        .then(function (response) { return response.json(); })
-        .then(function (json) {
-            if (!json || json.ok === false) {
-                return 'السيرفر مش قابض الكود ده أو الحساب موقوف. الطلب ما اتبعتش والصور ما اتحفظتش.';
-            }
-            if (typeof json.remaining === 'number') {
-                setRemaining(json.remaining);
-                if (json.remaining <= 0) { return 'رصيدك خلص. الطلب ما اتبعتش والصور ما اتحفظتش.'; }
-            }
-            return '';
-        })
-        .catch(function () { return 'مش قادر أتأكد من الكود قبل الإرسال. جرّب تاني.'; });
-}
-
-function payloadFor(code, photoList) {
-    var isEdit = !!orderId;
-    if (isEdit) {
-        return { type: 'edit', code: code, client_code: clientCode, order_id: orderId, description: norm(el('in-details').value) };
-    }
-    orderId = newId();
-    return {
-        type: 'new',
-        code: code,
-        client_code: clientCode,
-        sizes: norm(el('in-sizes').value) ? [norm(el('in-sizes').value)] : [],
-        sizes_text: norm(el('in-sizes').value),
-        model: state.mode,
-        girls_count: state.mode === 'multi' ? Number(state.count) : 1,
-        location: state.location,
-        poster: state.templateFull,
-        description: norm(el('in-details').value),
-        client_name: clientName,
-        contact: norm(el('in-contact').value),
-        photos: photoList || [],
-        order_id: orderId,
-        source: 'static'
-    };
-}
-
 function setDashStatus(text, kind) {
     var box = el('dash-status');
     if (!box) { return; }
@@ -469,6 +428,26 @@ function renderRequests(list) {
             image.alt = 'بوستر الطقم ' + (req.code || '');
             image.src = req.poster_url;
             card.appendChild(image);
+
+            var hint = document.createElement('p');
+            hint.className = 'req-hint';
+            hint.textContent = 'نزّل الصورة — بتتشال من صفحتك بعد التحميل، أو بعد ٢٤ ساعة.';
+            card.appendChild(hint);
+
+            var dl = document.createElement('div');
+            dl.className = 'req-actions';
+            var dlBtn = document.createElement('button');
+            dlBtn.className = 'btn primary small';
+            dlBtn.type = 'button';
+            dlBtn.textContent = 'تحميل الصورة';
+            dlBtn.addEventListener('click', function () { downloadPoster(req.requestId, dlBtn); });
+            dl.appendChild(dlBtn);
+            card.appendChild(dl);
+        } else if (req.removed) {
+            var gone = document.createElement('p');
+            gone.className = 'req-hint';
+            gone.textContent = 'اتشالت — كلّمنا لو محتاجها.';
+            card.appendChild(gone);
         }
 
         if (String(req.status || '').toLowerCase() === 'ready') {
@@ -485,6 +464,58 @@ function renderRequests(list) {
 
         wrap.appendChild(card);
     });
+}
+
+function saveDataUrl(dataUrl, name) {
+    var parts = String(dataUrl).split(',');
+    var meta = parts[0] || '';
+    var mime = (meta.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    var binary = atob(parts[1] || '');
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i += 1) { bytes[i] = binary.charCodeAt(i); }
+    var blob = new Blob([bytes], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name || 'poster.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+function downloadPoster(requestId, button) {
+    if (!requestId) { return; }
+    if (button) { button.disabled = true; }
+    setDashStatus('جاري تجهيز الصورة…', 'wait');
+    fetch(ORDER_ENDPOINT + '?poster=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId))
+        .then(function (response) { return response.json(); })
+        .then(function (json) {
+            if (!json || json.ok === false || !json.dataUrl) {
+                if (button) { button.disabled = false; }
+                setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad');
+                return;
+            }
+            saveDataUrl(json.dataUrl, json.name);
+            return fetch(ORDER_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: requestId })
+            }).then(function (r) { return r.json(); })
+              .then(function (res) {
+                  if (!res || res.ok === false) {
+                      if (button) { button.disabled = false; }
+                      setDashStatus('التحميل تم، بس ما قدرناش نحدّث الصفحة. جرّب تحديث.', 'bad');
+                      return;
+                  }
+                  setDashStatus('تم التحميل.', 'good');
+                  loadRequests();
+              });
+        })
+        .catch(function () {
+            if (button) { button.disabled = false; }
+            setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad');
+        });
 }
 
 function approveRequest(requestId) {
@@ -576,7 +607,7 @@ function submitRequest() {
               if (!json || json.ok === false) {
                   var text = errorText(json);
                   if (isOutOfBalance(text, json)) { setStatus('رصيدك خلص — الطلب ما اتبعتش.', 'bad'); }
-                  else if (isAuthError(text)) { setStatus('الجسر رفض الكود. اطلع وادخل تاني.', 'bad'); }
+                  else if (isAuthError(text)) { setStatus('الكود مش مقبول دلوقتي. اطلع وادخل تاني.', 'bad'); }
                   else { setStatus('الإرسال فشل. جرّب تاني.', 'bad'); }
                   switchTab('new');
                   return;

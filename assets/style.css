@@ -183,3 +183,4 @@ h1, h2, h3 { letter-spacing: 0; }
               border-radius: 10px; border: 1px solid var(--hairline); }
 .req-actions { margin-top: 10px; }
 .req-actions .btn { width: auto; }
+.req-hint { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
