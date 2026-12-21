@@ -401,6 +401,7 @@ function switchTab(name) {
 function statusLabel(value) {
     var v = String(value || '').toLowerCase();
     if (v === 'preview' || v === 'ready' || v === 'جاهز') { return ['جاهز للمعاينة', 'st-ready']; }
+    if (v === 'delivered' || v === 'مُسلَّم') { return ['مُسلَّم', 'st-ok']; }
     if (v === 'approved' || v === 'معتمد') { return ['معتمد ومُرسل', 'st-ok']; }
     if (v === 'needs_edit' || v === 'تعديل') { return ['محتاج تعديل', 'st-bad']; }
     return ['قيد التنفيذ', 'st-wait'];
@@ -486,6 +487,8 @@ function renderRequests(list) {
             }
         } else if (isPreview) {
             line.textContent = 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تتبعت على إيميلك.';
+        } else if (st === 'delivered') {
+            line.textContent = 'مُسلَّم.';
         } else {
             line.textContent = 'قيد التنفيذ.';
         }
@@ -501,6 +504,18 @@ function renderRequests(list) {
             dlBtn.addEventListener('click', function () { downloadPoster(req.poster_url, dlBtn); });
             dlRow.appendChild(dlBtn);
             card.appendChild(dlRow);
+        }
+
+        if (st === 'delivered') {
+            var redoRow = document.createElement('div');
+            redoRow.className = 'req-actions';
+            var redoBtn = document.createElement('button');
+            redoBtn.className = 'btn ghost small';
+            redoBtn.type = 'button';
+            redoBtn.textContent = 'أعِد التنفيذ';
+            redoBtn.addEventListener('click', function () { redoRequest(req.requestId, ''); });
+            redoRow.appendChild(redoBtn);
+            card.appendChild(redoRow);
         }
 
         if (isPreview) {
