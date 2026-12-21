@@ -222,3 +222,19 @@ h1, h2, h3 { letter-spacing: 0; }
 .dl-row { margin-top: 10px; }
 .dl-big { width: 100%; padding: 14px 16px; font-size: 16px; font-weight: 700; }
 .dl-cap { margin: 6px 0 0; text-align: center; }
+
+/* سبينر على زرار التحميل أثناء تجهيز الصورة */
+.btn.busy { position: relative; }
+.btn.busy::after {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-inline-start: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    vertical-align: -2px;
+    animation: afs-spin 0.8s linear infinite;
+}
+@keyframes afs-spin { to { transform: rotate(360deg); } }

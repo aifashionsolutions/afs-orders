@@ -1,7 +1,7 @@
 /* Al Fashion Solutions — صفحة طلب تصوير طقم (نسخة ستاتيك) */
 
 // جسر الطلبات (Google Apps Script).
-var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwp72hgC4gPICuBfz2nK7MHvewt5ZEvFdSr0pWDf3RovYG4xizXMjzHZUevKmALCeY/exec';
+var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxZ9bk0YRAJbH9hqsrQAxvM-AVndsAOVJ9VqlKcw3KUgodRFT7TkkZxSNX-IxSeGsQM/exec';
 
 // قائمة احتياطية محلية لو الإرسال مش متاح.
 var CLIENTS = [
@@ -673,7 +673,7 @@ function downloadAllApproved(list, button) {
         }
         var r = ready[idx];
         idx += 1;
-        fetchPosterData(r.requestId).then(function (dataUrl) {
+        fetchPosterData(r.requestId, 'dl').then(function (dataUrl) {
             if (dataUrl) {
                 var blob = dataUrlToBlob(dataUrl);
                 blob.arrayBuffer().then(function (buf) {
@@ -781,10 +781,9 @@ function renderRequests(list) {
             var preview = document.createElement('img');
             preview.className = 'req-poster';
             preview.alt = 'معاينة البوستر';
+            preview.loading = 'lazy';
             card.appendChild(preview);
-            fetchPosterData(req.requestId, 'thumb').then(function (dataUrl) {
-                if (dataUrl) { preview.src = dataUrl; }
-            });
+            lazyPoster(preview, req.requestId);
         }
 
         var line = document.createElement('p');
@@ -827,8 +826,12 @@ function renderRequests(list) {
             dlBtn.addEventListener('click', function () {
                 if (dlBtn.disabled) { return; }
                 dlBtn.disabled = true;
+                dlBtn.classList.add('busy');
+                dlBtn.textContent = 'جاري التجهيز…';
                 setDashStatus('جاري تجهيز الصورة…', 'wait');
-                fetchPosterData(req.requestId).then(function (dataUrl) {
+                fetchPosterData(req.requestId, 'dl').then(function (dataUrl) {
+                    dlBtn.classList.remove('busy');
+                    dlBtn.textContent = 'تحميل الصورة';
                     if (!dataUrl) { dlBtn.disabled = false; setDashStatus('الصورة مش متاحة للتحميل — كلّم المصور.', 'bad'); return; }
                     saveBlob(dataUrlToBlob(dataUrl), 'poster-' + req.requestId + '.jpg');
                     fetch(ORDER_ENDPOINT, {
@@ -937,13 +940,49 @@ function renderRequests(list) {
     });
 }
 
+// كاش الصور: نفس الطلب مايتجلَبش مرتين في نفس الجلسة (المفتاح = الطلب + النوع).
+var posterCache = {};
+function posterCacheKey(requestId, size) { return String(requestId) + '|' + (size || 'full'); }
+function posterSessionRead(key) {
+    try { return window.sessionStorage.getItem('afs.poster.' + key) || ''; } catch (e) { return ''; }
+}
+function posterSessionWrite(key, value) {
+    try { window.sessionStorage.setItem('afs.poster.' + key, value); } catch (e) {}
+}
 function fetchPosterData(requestId, size) {
+    var key = posterCacheKey(requestId, size);
+    if (posterCache[key]) { return posterCache[key]; }
+    if (size === 'thumb') {
+        var stored = posterSessionRead(key);
+        if (stored) { posterCache[key] = Promise.resolve(stored); return posterCache[key]; }
+    }
     var q = ORDER_ENDPOINT + '?posterimg=1&client_code=' + encodeURIComponent(clientCode) + '&requestId=' + encodeURIComponent(requestId);
     if (size === 'thumb') { q += '&thumb=1'; }
-    return fetch(q + '&_t=' + Date.now(), { cache: 'no-store' })
+    if (size === 'dl') { q += '&dl=1'; }
+    posterCache[key] = fetch(q + '&_t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
-        .then(function (json) { return (json && json.ok && json.dataUrl) ? json.dataUrl : ''; })
-        .catch(function () { return ''; });
+        .then(function (json) {
+            var dataUrl = (json && json.ok && json.dataUrl) ? json.dataUrl : '';
+            if (!dataUrl) { delete posterCache[key]; return ''; }
+            if (size === 'thumb') { posterSessionWrite(key, dataUrl); }
+            return dataUrl;
+        })
+        .catch(function () { delete posterCache[key]; return ''; });
+    return posterCache[key];
+}
+
+// كارت المعاينة مايطلبش الصورة غير لما يبقى قريب من الشاشة.
+function lazyPoster(img, requestId) {
+    var load = function () {
+        fetchPosterData(requestId, 'thumb').then(function (dataUrl) { if (dataUrl) { img.src = dataUrl; } });
+    };
+    if (!('IntersectionObserver' in window)) { load(); return; }
+    var io = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i += 1) {
+            if (entries[i].isIntersecting) { io.disconnect(); load(); return; }
+        }
+    }, { rootMargin: '400px' });
+    io.observe(img);
 }
 
 function dataUrlToBlob(dataUrl) {
