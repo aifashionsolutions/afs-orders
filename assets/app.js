@@ -808,11 +808,11 @@ function renderRequests(list) {
         }
         card.appendChild(line);
 
-        if (st === 'approved' && !req.email && req.poster_url) {
+        if (st === 'approved' && !req.email) {
             var dlRow = document.createElement('div');
-            dlRow.className = 'req-actions';
+            dlRow.className = 'req-actions dl-row';
             var dlBtn = document.createElement('button');
-            dlBtn.className = 'btn primary small';
+            dlBtn.className = 'btn primary dl-big';
             dlBtn.type = 'button';
             dlBtn.textContent = 'تحميل الصورة';
             dlBtn.addEventListener('click', function () {
@@ -820,7 +820,7 @@ function renderRequests(list) {
                 dlBtn.disabled = true;
                 setDashStatus('جاري تجهيز الصورة…', 'wait');
                 fetchPosterData(req.requestId).then(function (dataUrl) {
-                    if (!dataUrl) { dlBtn.disabled = false; setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad'); return; }
+                    if (!dataUrl) { dlBtn.disabled = false; setDashStatus('الصورة مش متاحة للتحميل — كلّم المصور.', 'bad'); return; }
                     saveBlob(dataUrlToBlob(dataUrl), 'poster-' + req.requestId + '.jpg');
                     fetch(ORDER_ENDPOINT, {
                         method: 'POST',
@@ -831,6 +831,10 @@ function renderRequests(list) {
             });
             dlRow.appendChild(dlBtn);
             card.appendChild(dlRow);
+            var dlCap = document.createElement('p');
+            dlCap.className = 'caption dl-cap';
+            dlCap.textContent = 'بتتشال بعد التحميل بنص ساعة.';
+            card.appendChild(dlCap);
         }
 
         if (st === 'delivered') {

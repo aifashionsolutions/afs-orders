@@ -218,3 +218,7 @@ h1, h2, h3 { letter-spacing: 0; }
 .terms-list li { margin-bottom: 8px; }
 
 .help-box[hidden] { display: none; }
+
+.dl-row { margin-top: 10px; }
+.dl-big { width: 100%; padding: 14px 16px; font-size: 16px; font-weight: 700; }
+.dl-cap { margin: 6px 0 0; text-align: center; }
