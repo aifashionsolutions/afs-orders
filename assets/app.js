@@ -385,6 +385,7 @@ function renderLibraries() {
             pc.appendChild(button);
         });
     }
+    renderChips();
 }
 
 function switchTab(name) {
