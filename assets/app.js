@@ -421,34 +421,19 @@ function renderRequests(list) {
         card.appendChild(meta2);
         card.appendChild(date);
 
-        if (req.poster_url) {
-            var image = document.createElement('img');
-            image.className = 'req-poster';
-            image.loading = 'lazy';
-            image.alt = 'بوستر الطقم ' + (req.code || '');
-            image.src = req.poster_url;
-            card.appendChild(image);
-
-            var hint = document.createElement('p');
-            hint.className = 'req-hint';
-            hint.textContent = 'نزّل الصورة — بتتشال من صفحتك بعد التحميل، أو بعد ٢٤ ساعة.';
-            card.appendChild(hint);
-
-            var dl = document.createElement('div');
-            dl.className = 'req-actions';
-            var dlBtn = document.createElement('button');
-            dlBtn.className = 'btn primary small';
-            dlBtn.type = 'button';
-            dlBtn.textContent = 'تحميل الصورة';
-            dlBtn.addEventListener('click', function () { downloadPoster(req.requestId, dlBtn); });
-            dl.appendChild(dlBtn);
-            card.appendChild(dl);
-        } else if (req.removed) {
-            var gone = document.createElement('p');
-            gone.className = 'req-hint';
-            gone.textContent = 'اتشالت — كلّمنا لو محتاجها.';
-            card.appendChild(gone);
+        var emailStatus = String(req.email_status || '').toLowerCase();
+        var line = document.createElement('p');
+        line.className = 'req-hint';
+        if (String(req.status || '').toLowerCase() === 'approved') {
+            line.textContent = emailStatus === 'sent' ? 'معتمد — الصورة اتبعتت على إيميلك.' : 'معتمد.';
+        } else if (emailStatus === 'sent') {
+            line.textContent = 'جاهز — الصورة اتبعتت على إيميلك.';
+        } else if (emailStatus === 'failed') {
+            line.textContent = 'جاهز — إرسال الصورة محتاج مراجعة، كلّمنا.';
+        } else {
+            line.textContent = 'جاهز — الصورة قيد الإرسال.';
         }
+        card.appendChild(line);
 
         if (String(req.status || '').toLowerCase() === 'ready') {
             var actions = document.createElement('div');
@@ -464,86 +449,6 @@ function renderRequests(list) {
 
         wrap.appendChild(card);
     });
-}
-
-function saveBlob(blob, name) {
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = name || 'poster.jpg';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-}
-
-function findRequest(requestId) {
-    for (var i = 0; i < requests.length; i += 1) {
-        if (requests[i].requestId === requestId) { return requests[i]; }
-    }
-    return null;
-}
-
-function fetchPosterBlob(requestId) {
-    var req = findRequest(requestId);
-    if (!req || !req.poster_url) { return Promise.resolve(null); }
-    return fetch(req.poster_url, { mode: 'cors', credentials: 'omit' })
-        .then(function (response) {
-            if (!response.ok) { return null; }
-            return response.blob();
-        })
-        .catch(function () { return null; });
-}
-
-function saveDataUrl(dataUrl, name) {
-    var parts = String(dataUrl).split(',');
-    var meta = parts[0] || '';
-    var mime = (meta.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
-    var binary = atob(parts[1] || '');
-    var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i += 1) { bytes[i] = binary.charCodeAt(i); }
-    var blob = new Blob([bytes], { type: mime });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = name || 'poster.jpg';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-}
-
-function downloadPoster(requestId, button) {
-    if (!requestId) { return; }
-    if (button) { button.disabled = true; }
-    setDashStatus('جاري تجهيز الصورة…', 'wait');
-    fetchPosterBlob(requestId)
-        .then(function (blob) {
-            if (!blob) {
-                if (button) { button.disabled = false; }
-                setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad');
-                return;
-            }
-            saveBlob(blob, 'poster-' + requestId + '.jpg');
-            return fetch(ORDER_ENDPOINT, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: requestId })
-            }).then(function (r) { return r.json(); })
-              .then(function (res) {
-                  if (!res || res.ok === false) {
-                      if (button) { button.disabled = false; }
-                      setDashStatus('التحميل تم، بس ما قدرناش نحدّث الصفحة. جرّب تحديث.', 'bad');
-                      return;
-                  }
-                  setDashStatus('تم التحميل.', 'good');
-                  loadRequests();
-              });
-        })
-        .catch(function () {
-            if (button) { button.disabled = false; }
-            setDashStatus('التحميل ما تمش. جرّب تاني.', 'bad');
-        });
 }
 
 function approveRequest(requestId) {
@@ -563,6 +468,7 @@ function approveRequest(requestId) {
 function requestPayload(photoList) {
     var requestId = 'req-' + Date.now();
     var sizes = norm(el('in-sizes').value);
+    var email = norm(el('in-email').value).toLowerCase();
     var item = {
         itemId: requestId + '-1',
         orderNumber: 1,
@@ -581,11 +487,13 @@ function requestPayload(photoList) {
         backPrint: false,
         drawstring: false,
         notes: norm(el('in-details').value),
+        email: email,
         withoutCodeOrSize: !sizes
     };
     return {
         type: 'execute_order',
         client_code: clientCode,
+        email: email,
         requestId: requestId,
         itemId: item.itemId,
         fileUrl: window.location.origin + window.location.pathname,
@@ -610,6 +518,14 @@ function submitRequest() {
         switchTab('new');
         return;
     }
+    var email = norm(el('in-email').value).toLowerCase();
+    var at = email.indexOf('@');
+    if (!email || at < 1 || email.indexOf('.', at) < at + 2 || /\s/.test(email)) {
+        el('email-error').hidden = false;
+        switchTab('new');
+        return;
+    }
+    el('email-error').hidden = true;
     if (!ORDER_ENDPOINT) { setStatus('الإرسال مش متاح لسه.', 'bad'); return; }
 
     sending = true;
