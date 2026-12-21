@@ -197,3 +197,11 @@ h1, h2, h3 { letter-spacing: 0; }
             border: 1px solid var(--hairline); border-radius: 10px; background: var(--card); color: var(--ink); }
 .req-desc { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink); background: var(--cream);
              border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; }
+
+/* كروت الوضعيات: شبكة أصغر — 4 في الصف على الموبايل و6 على الشاشة الكبيرة */
+.chips.poses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 700px) { .chips.poses { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } }
+.chips.poses .chip.model { border-radius: 10px; border-width: 1px; }
+.chips.poses .chip.model img { aspect-ratio: 1 / 1; }
+.chips.poses .chip.model .model-name { padding: 3px 2px; font-size: 10.5px; line-height: 1.25; }
+.poster-desc { font-size: 11px; color: var(--brand-ink-2); text-align: center; line-height: 1.35; }

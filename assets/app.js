@@ -132,7 +132,12 @@ function renderChips() {
     if (pc2) { setChipGroup(pc2, function (chip) { return String(chip.dataset.pose) === String(state.pose2); }); }
     var p2w = el('pose2-wrap');
     if (p2w) { p2w.hidden = poseSlots() < 2; }
-    el('count-wrap').hidden = state.mode !== 'multi';
+    var plain = isPlainTemplate();
+    ['mode-wrap', 'girl-wrap', 'shoot-wrap', 'pose-wrap'].forEach(function (id) {
+        var node = el(id);
+        if (node) { node.hidden = plain; }
+    });
+    el('count-wrap').hidden = plain || state.mode !== 'multi';
     el('loc-sub').textContent = state.locationSub;
 }
 
@@ -396,8 +401,14 @@ function renderLibraries() {
 
 var posesLoaded = false;
 
+function isPlainTemplate() {
+    // «بوستر صورة واحدة» = الطقم لوحده على أبيض: من غير بنت ولا لوكيشن ولا وضعية.
+    return state.templateFull === 'بوستر صورة واحدة (A4)';
+}
+
 function poseSlots() {
-    // قالب ١ (خانتين صور) = وضعيتين. قالب ٢ وقالب «بوستر صورة واحدة» = وضعية واحدة.
+    // قالب ١ (خانتين صور) = وضعيتين. قالب ٢ = وضعية واحدة. قالب الصورة الواحدة = صفر.
+    if (isPlainTemplate()) { return 0; }
     return state.templateFull === 'بوستر رقم واحد (A4)' ? 2 : 1;
 }
 
@@ -735,14 +746,15 @@ function requestPayload(photoList) {
         code: norm(el('in-suit').value),
         sizes: sizes ? [sizes] : [],
         sizes_text: sizes,
-        mode: state.mode,
-        singleModel: state.mode === 'single' ? state.girl : '',
+        mode: isPlainTemplate() ? 'single' : state.mode,
+        singleModel: (!isPlainTemplate() && state.mode === 'single') ? state.girl : '',
         singleColor: '',
-        colorCount: state.mode === 'multi' ? Number(state.count) : 1,
-        location: state.location,
+        colorCount: (!isPlainTemplate() && state.mode === 'multi') ? Number(state.count) : 1,
+        location: isPlainTemplate() ? '' : state.location,
         template: state.templateFull,
-        mainPose: state.pose || '',
+        mainPose: isPlainTemplate() ? '' : (state.pose || ''),
         secondaryPose: poseSlots() > 1 ? (state.pose2 || '') : '',
+        plainSuitOnly: isPlainTemplate(),
         groupSlots: [],
         backPrint: false,
         drawstring: false,
@@ -784,7 +796,7 @@ function submitRequest() {
         }
     }
     el('email-error').hidden = true;
-    if (photos.length) {
+    if (photos.length && !isPlainTemplate()) {
         if (!state.pose) { setStatus('اختار وضعية الصورة الرئيسية الأول.', 'bad'); switchTab('new'); return; }
         if (poseSlots() > 1 && !state.pose2) { setStatus('اختار وضعية الصورة التفرعية كمان.', 'bad'); switchTab('new'); return; }
     }
