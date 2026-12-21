@@ -146,7 +146,6 @@ function showForm(client) {
     el('intro').textContent = 'اختار «طلب جديد» عشان ترفع طقمك، وتابع طلباتك وصورك من «طلباتي».';
     el('client-label').textContent = client;
     renderLibraries();
-    loadPoses();
     switchTab('orders');
 }
 
