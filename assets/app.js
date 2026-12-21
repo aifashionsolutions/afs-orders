@@ -734,6 +734,7 @@ function renderRequests(list) {
         bar.appendChild(allBtn);
         wrap.appendChild(bar);
     }
+    var prefetchedOne = false;
     requests.forEach(function (req) {
         var card = document.createElement('article');
         card.className = 'req';
@@ -823,17 +824,22 @@ function renderRequests(list) {
             dlBtn.className = 'btn primary dl-big';
             dlBtn.type = 'button';
             dlBtn.textContent = 'تحميل الصورة';
+            if (!prefetchedOne) { prefetchedOne = true; prefetchLatestDownload(req.requestId); }
             dlBtn.addEventListener('click', function () {
                 if (dlBtn.disabled) { return; }
                 dlBtn.disabled = true;
                 dlBtn.classList.add('busy');
                 dlBtn.textContent = 'جاري التجهيز…';
                 setDashStatus('جاري تجهيز الصورة…', 'wait');
-                fetchPosterData(req.requestId, 'dl').then(function (dataUrl) {
+                getDownloadBlob(req.requestId, function (ratio) {
+                    if (ratio > 0.05 && ratio < 1) {
+                        dlBtn.textContent = 'جاري التجهيز… ' + Math.round(ratio * 100) + '%';
+                    }
+                }).then(function (blob) {
                     dlBtn.classList.remove('busy');
                     dlBtn.textContent = 'تحميل الصورة';
-                    if (!dataUrl) { dlBtn.disabled = false; setDashStatus('الصورة مش متاحة للتحميل — كلّم المصور.', 'bad'); return; }
-                    saveBlob(dataUrlToBlob(dataUrl), 'poster-' + req.requestId + '.jpg');
+                    if (!blob) { dlBtn.disabled = false; setDashStatus('الصورة مش متاحة للتحميل — كلّم المصور.', 'bad'); return; }
+                    saveBlob(blob, 'poster-' + req.requestId + '.jpg');
                     fetch(ORDER_ENDPOINT, {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -983,6 +989,51 @@ function lazyPoster(img, requestId) {
         }
     }, { rootMargin: '400px' });
     io.observe(img);
+}
+
+// تحميل نسخة التنزيل مع نسبة تقدّم (XHR عشان نقدر نقرا lengthComputable).
+function fetchDownloadData(requestId, onProgress) {
+    var key = posterCacheKey(requestId, 'dl');
+    if (posterCache[key]) { return posterCache[key]; }
+    posterCache[key] = new Promise(function (resolve) {
+        var q = ORDER_ENDPOINT + '?posterimg=1&client_code=' + encodeURIComponent(clientCode) +
+                '&requestId=' + encodeURIComponent(requestId) + '&dl=1&_t=' + Date.now();
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', q, true);
+        xhr.onprogress = function (e) {
+            if (onProgress && e.lengthComputable && e.total) { onProgress(e.loaded / e.total); }
+        };
+        xhr.onload = function () {
+            var dataUrl = '';
+            try {
+                var j = JSON.parse(xhr.responseText);
+                if (j && j.ok && j.dataUrl) { dataUrl = j.dataUrl; }
+            } catch (err) {}
+            if (!dataUrl) { delete posterCache[key]; }
+            resolve(dataUrl);
+        };
+        xhr.onerror = function () { delete posterCache[key]; resolve(''); };
+        xhr.send();
+    });
+    return posterCache[key];
+}
+
+// بلوب جاهز للتحميل: بعد أول نداء الملف بيتخزن في الذاكرة، فالضغطة التانية فورية.
+var dlBlobCache = {};
+function getDownloadBlob(requestId, onProgress) {
+    if (dlBlobCache[requestId]) { return Promise.resolve(dlBlobCache[requestId]); }
+    return fetchDownloadData(requestId, onProgress).then(function (dataUrl) {
+        if (!dataUrl) { return null; }
+        var blob = dataUrlToBlob(dataUrl);
+        dlBlobCache[requestId] = blob;
+        return blob;
+    });
+}
+
+// تحميل مسبق في الخلفية لأحدث طلب جاهز فقط، عشان الضغطة تبقى فورية من غير ما نضرب الجسر.
+function prefetchLatestDownload(requestId) {
+    if (!requestId || dlBlobCache[requestId] || posterCache[posterCacheKey(requestId, 'dl')]) { return; }
+    getDownloadBlob(requestId).catch(function () {});
 }
 
 function dataUrlToBlob(dataUrl) {
