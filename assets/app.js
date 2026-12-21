@@ -794,6 +794,8 @@ function renderRequests(list) {
                 line.textContent = emailStatus === 'sent'
                     ? 'معتمد ومُرسل — الصورة اتبعتت على إيميلك.'
                     : 'معتمد — جاري إرسال الصورة على إيميلك.';
+            } else if (req.poster_expired) {
+                line.textContent = 'انتهت مدة الصورة.';
             } else {
                 line.textContent = 'معتمد — نزّل الصورة.';
             }
@@ -808,7 +810,14 @@ function renderRequests(list) {
         }
         card.appendChild(line);
 
-        if (st === 'approved' && !req.email) {
+        if (st === 'approved' && !req.email && req.poster_expired) {
+            var expNote = document.createElement('p');
+            expNote.className = 'req-hint';
+            expNote.textContent = 'الصورة اتشالت بعد المدة — كلّم المصور لو محتاجها.';
+            card.appendChild(expNote);
+        }
+
+        if (st === 'approved' && !req.email && !req.poster_expired) {
             var dlRow = document.createElement('div');
             dlRow.className = 'req-actions dl-row';
             var dlBtn = document.createElement('button');
