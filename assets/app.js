@@ -15,7 +15,21 @@ var PDI = '\u2069';
 function iso(value) { return LRI + value + PDI; }
 function norm(value) { return String(value || '').trim().replace(/\s+/g, ' '); }
 
-var MODELS = ['سما', 'ليلى', 'سوسن', 'شام', 'إليسا', 'ميلا', 'شمس', 'مودة', 'نجوى', 'سلاف'];
+var MODELS = [
+    { name: 'سما', img: 'assets/models/m-1.jpg' },
+    { name: 'ليلى', img: 'assets/models/m-2.jpg' },
+    { name: 'سوسن', img: 'assets/models/m-3.jpg' },
+    { name: 'شام', img: 'assets/models/m-4.jpg' },
+    { name: 'إليسا', img: 'assets/models/m-5.jpg' },
+    { name: 'ميلا', img: 'assets/models/m-6.jpg' },
+    { name: 'شمس', img: 'assets/models/m-7.jpg' },
+    { name: 'مودة', img: 'assets/models/m-8.jpg' },
+    { name: 'نجوى', img: 'assets/models/m-9.jpg' },
+    { name: 'سلاف', img: 'assets/models/m-10.jpg' }
+];
+
+// صور الوضعيات: جاهزة للتفعيل بكلمة واحدة. سيبها null لحد ما تتقال.
+var POSE_IMAGES = null; // مثال: { 1: 'assets/poses/p-1.jpg', 2: 'assets/poses/p-2.jpg' }
 var POSES = [
     { n: 1, name: 'وقفة واثقة متباعدة القدمين' },
     { n: 2, name: 'قرفصاء رياضية ستريت ستايل' },
@@ -326,12 +340,23 @@ function setDashStatus(text, kind) {
 function renderLibraries() {
     var mc = el('model-chips');
     if (mc && !mc.children.length) {
-        MODELS.forEach(function (name) {
+        MODELS.forEach(function (model) {
             var button = document.createElement('button');
             button.type = 'button';
-            button.className = 'chip';
-            button.dataset.girl = name;
-            button.textContent = name;
+            button.className = 'chip model';
+            button.dataset.girl = model.name;
+            var image = document.createElement('img');
+            image.src = model.img;
+            image.alt = model.name;
+            image.width = 260;
+            image.height = 388;
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            var label = document.createElement('span');
+            label.className = 'model-name';
+            label.textContent = model.name;
+            button.appendChild(image);
+            button.appendChild(label);
             mc.appendChild(button);
         });
     }
@@ -342,7 +367,21 @@ function renderLibraries() {
             button.type = 'button';
             button.className = 'chip';
             button.dataset.pose = String(pose.n);
-            button.textContent = pose.n + '. ' + pose.name;
+            var src = POSE_IMAGES && POSE_IMAGES[pose.n];
+            if (src) {
+                var image = document.createElement('img');
+                image.src = src;
+                image.alt = pose.name;
+                image.loading = 'lazy';
+                button.className = 'chip model';
+                button.appendChild(image);
+                var label = document.createElement('span');
+                label.className = 'model-name';
+                label.textContent = pose.n + '. ' + pose.name;
+                button.appendChild(label);
+            } else {
+                button.textContent = pose.n + '. ' + pose.name;
+            }
             pc.appendChild(button);
         });
     }

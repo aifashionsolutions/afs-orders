@@ -184,3 +184,12 @@ h1, h2, h3 { letter-spacing: 0; }
 .req-actions { margin-top: 10px; }
 .req-actions .btn { width: auto; }
 .req-hint { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+
+/* ===== كروت الفتيات بالصور ===== */
+.chips.models { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.chip.model { display: block; padding: 0; border: 2px solid transparent; background: var(--card);
+              border-radius: 12px; overflow: hidden; text-align: center; }
+.chip.model img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+.chip.model .model-name { display: block; padding: 6px 4px; font-size: 13px; color: var(--ink); }
+.chip.model.on { border-color: var(--brand-gold-2); box-shadow: 0 0 0 2px var(--brand-gold); }
+.chip.model.on .model-name { font-weight: 700; }
