@@ -1369,6 +1369,13 @@ function submitRequest() {
     if (sending) { return; }
     var code = norm(el('in-suit').value);
     el('code-error').hidden = true;
+    var codeNote = el('code-note');
+    if (!code && codeNote && codeNote.hidden) {
+        codeNote.hidden = false;
+        setStatus('مفيش كود طقم — دوس إرسال تاني لو تمام كده.', 'wait');
+        try { el('in-suit').focus(); } catch (e) {}
+        return;
+    }
     var hasDesc = !!norm(el('in-details').value);
     if (!hasDesc && !photos.length) {
         setStatus('اكتب وصف الصورة أو ارفع صور الطقم الأول.', 'bad');
@@ -1430,6 +1437,7 @@ function submitRequest() {
 
 function resetForm() {
     el('in-suit').value = '';
+    if (el('code-note')) { el('code-note').hidden = true; }
     el('in-details').value = '';
     el('in-contact').value = '';
     el('code-error').hidden = true;
