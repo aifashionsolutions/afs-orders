@@ -1085,13 +1085,16 @@ function lazyPoster(img, requestId) {
             fetchPosterData(requestId, 'thumb').then(function (dataUrl) { if (dataUrl) { img.src = dataUrl; } });
         });
     };
-    if (!('IntersectionObserver' in window)) { load(); return; }
+    var fired = false;
+    var loadOnce = function () { if (fired) { return; } fired = true; load(); };
+    if (!('IntersectionObserver' in window)) { loadOnce(); return; }
     var io = new IntersectionObserver(function (entries) {
         for (var i = 0; i < entries.length; i += 1) {
-            if (entries[i].isIntersecting) { io.disconnect(); load(); return; }
+            if (entries[i].isIntersecting) { io.disconnect(); loadOnce(); return; }
         }
     }, { rootMargin: '400px' });
     io.observe(img);
+    setTimeout(function () { if (!img.getAttribute('src')) { loadOnce(); } }, 1200);
 }
 
 // تحميل نسخة التنزيل مع نسبة تقدّم (XHR عشان نقدر نقرا lengthComputable).
