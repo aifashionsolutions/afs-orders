@@ -1174,6 +1174,95 @@ function requestPayload(photoList) {
     };
 }
 
+/* ===== العدّاد التنازلي بعد إرسال الطلب ===== */
+var cdState = null;
+function cdStop() {
+    if (cdState && cdState.tick) { clearInterval(cdState.tick); }
+    if (cdState && cdState.poll) { clearInterval(cdState.poll); }
+    cdState = null;
+}
+function cdNode() {
+    var n = document.getElementById('cd-bar');
+    if (n) { return n; }
+    var pane = el('pane-orders');
+    if (!pane) { return null; }
+    n = document.createElement('div');
+    n.id = 'cd-bar';
+    n.style.cssText = 'margin:12px 0;padding:12px 14px;border-radius:12px;background:#fff7e6;border:1px solid #f0d9a8';
+    n.innerHTML = '<div id="cd-title" style="font-weight:700;margin-bottom:8px"></div>' +
+                  '<div style="height:8px;background:#f0e2c4;border-radius:6px;overflow:hidden"><div id="cd-fill" style="height:8px;width:100%;background:#d9a441"></div></div>' +
+                  '<div id="cd-sub" style="margin-top:8px;font-size:13px;color:#7a6a45"></div>';
+    pane.insertBefore(n, pane.firstChild);
+    return n;
+}
+function startCountdown(requestId) {
+    cdStop();
+    var n = cdNode();
+    if (!n) { return; }
+    n.hidden = false;
+    cdState = { id: requestId || '', start: Date.now(), tick: null, poll: null };
+    function paint() {
+        if (!cdState) { return; }
+        var s = Math.floor((Date.now() - cdState.start) / 1000);
+        var left = Math.max(0, 60 - s);
+        var title = document.getElementById('cd-title');
+        var fill = document.getElementById('cd-fill');
+        var sub = document.getElementById('cd-sub');
+        if (!title) { return; }
+        if (s >= 90) {
+            title.textContent = 'محتاجة وقت أطول شوية';
+            sub.textContent = 'الصورة هتظهر هنا أول ما تخلص.';
+            fill.style.width = '100%';
+        } else if (s >= 60) {
+            title.textContent = 'جاري تنفيذ صورتك';
+            sub.textContent = 'بنجهّز الصورة…';
+            fill.style.width = '100%';
+        } else {
+            title.textContent = 'جاري تنفيذ صورتك — باقي ' + left + ' ثانية';
+            sub.textContent = 'الصورة هتظهر هنا أوتوماتيك أول ما تخلص.';
+            fill.style.width = Math.round((left / 60) * 100) + '%';
+        }
+    }
+    paint();
+    cdState.tick = setInterval(paint, 1000);
+    cdState.poll = setInterval(function () {
+        if (!cdState) { return; }
+        if (!clientCode || !ORDER_ENDPOINT) { return; }
+        fetch(ORDER_ENDPOINT + '?requests=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (json) {
+                if (!cdState || !json || json.ok === false) { return; }
+                var list = json.requests || [];
+                renderRequests(list);
+                var hit = null;
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i].requestId === cdState.id) { hit = list[i]; break; }
+                }
+                var st = String((hit && hit.status) || '').toLowerCase();
+                var ready = !!hit && !!hit.poster_url && (st === 'preview' || st === 'ready' || st === 'approved' || st === 'delivered');
+                if (ready) { cdDone(); }
+            })
+            .catch(function () {});
+        if (cdState && (Date.now() - cdState.start) > 15 * 60 * 1000) { cdStop(); }
+    }, 5000);
+}
+function cdDone() {
+    var n = document.getElementById('cd-bar');
+    if (n) {
+        n.style.background = '#e8f6ec';
+        n.style.borderColor = '#b7e0c2';
+        var t = document.getElementById('cd-title');
+        var f = document.getElementById('cd-fill');
+        var s = document.getElementById('cd-sub');
+        if (t) { t.textContent = 'صورتك جاهزة'; }
+        if (f) { f.style.width = '0%'; }
+        if (s) { s.textContent = 'الصورة ظاهرة تحت — تقدر تنزّلها من هنا.'; }
+    }
+    if (cdState && cdState.tick) { clearInterval(cdState.tick); }
+    if (cdState && cdState.poll) { clearInterval(cdState.poll); }
+    cdState = null;
+}
+
 function submitRequest() {
     if (sending) { return; }
     var code = norm(el('in-suit').value);
@@ -1227,6 +1316,7 @@ function submitRequest() {
               switchTab('orders');
               setDashStatus('تم الإرسال — طلبك قيد التنفيذ.', 'good');
               loadRequests();
+              startCountdown(json.requestId || '');
           })
           .catch(function () {
               sending = false;
