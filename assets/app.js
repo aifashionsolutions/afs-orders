@@ -1044,9 +1044,37 @@ function fetchPosterData(requestId, size) {
 }
 
 // كارت المعاينة مايطلبش الصورة غير لما يبقى قريب من الشاشة.
+var postersBatch = null;
+var postersBatchPending = null;
+function loadPostersBatch() {
+    if (!clientCode || !ORDER_ENDPOINT) { return Promise.resolve({}); }
+    if (postersBatch && (Date.now() - postersBatch.ts) < 60000) { return Promise.resolve(postersBatch.map); }
+    if (postersBatchPending) { return postersBatchPending; }
+    postersBatchPending = fetch(ORDER_ENDPOINT + '?posters=1&client_code=' + encodeURIComponent(clientCode) + '&_t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (json) {
+            var map = {};
+            if (json && json.ok && json.posters) {
+                for (var i = 0; i < json.posters.length; i += 1) {
+                    var p = json.posters[i];
+                    if (p && p.requestId && p.dataUrl) { map[p.requestId] = p.dataUrl; }
+                }
+            }
+            postersBatch = { ts: Date.now(), map: map };
+            postersBatchPending = null;
+            return map;
+        })
+        .catch(function () { postersBatchPending = null; return {}; });
+    return postersBatchPending;
+}
+
 function lazyPoster(img, requestId) {
     var load = function () {
-        fetchPosterData(requestId, 'thumb').then(function (dataUrl) { if (dataUrl) { img.src = dataUrl; } });
+        loadPostersBatch().then(function (map) {
+            var hit = map && map[requestId];
+            if (hit) { img.src = hit; return; }
+            fetchPosterData(requestId, 'thumb').then(function (dataUrl) { if (dataUrl) { img.src = dataUrl; } });
+        });
     };
     if (!('IntersectionObserver' in window)) { load(); return; }
     var io = new IntersectionObserver(function (entries) {
