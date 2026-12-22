@@ -1274,12 +1274,18 @@ function syncCountdown(list) {
         var st = String(items[i].status || '').toLowerCase();
         if (st === 'pending' || st === 'processing') { active = items[i]; break; }
     }
-    if (!active) { return; }
-    if (cdState && cdState.id === active.requestId) { return; }
+    if (!active) {
+        cdStop();
+        var n0 = document.getElementById('cd-bar');
+        if (n0) { n0.hidden = true; }
+        return;
+    }
+    var stActive = String(active.status || '').toLowerCase();
+    if (cdState && cdState.id === active.requestId && cdState.status === stActive) { return; }
     var anchor = parseCairoMs(active.updated_at) || parseCairoMs(active.created_at) || Date.now();
-    startCountdown(active.requestId, anchor);
+    startCountdown(active.requestId, anchor, stActive);
 }
-function startCountdown(requestId, anchorMs) {
+function startCountdown(requestId, anchorMs, status) {
     cdStop();
     var n = cdNode();
     if (!n) { return; }
@@ -1290,7 +1296,7 @@ function startCountdown(requestId, anchorMs) {
     if (t0) { t0.style.color = ''; }
     var s0 = document.getElementById('cd-sub');
     if (s0) { s0.style.color = ''; }
-    cdState = { id: requestId || '', start: anchorMs || Date.now(), pollStart: Date.now(), tick: null, poll: null };
+    cdState = { id: requestId || '', status: status || 'processing', start: anchorMs || Date.now(), pollStart: Date.now(), tick: null, poll: null };
     function paint() {
         if (!cdState) { return; }
         var s = Math.floor((Date.now() - cdState.start) / 1000);
@@ -1299,6 +1305,12 @@ function startCountdown(requestId, anchorMs) {
         var fill = document.getElementById('cd-fill');
         var sub = document.getElementById('cd-sub');
         if (!title) { return; }
+        if (cdState.status === 'pending') {
+            title.textContent = 'طلبك وصل — الطابور شغال عليه';
+            sub.textContent = 'هنبدأ تنفيذ صورتك حالًا، والصورة هتظهر هنا أوتوماتيك.';
+            fill.style.width = '35%';
+            return;
+        }
         if (s >= 90) {
             title.textContent = 'محتاجة وقت أطول شوية';
             sub.textContent = 'الصورة هتظهر هنا أول ما تخلص.';
