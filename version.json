@@ -1,5 +1,5 @@
 {
-  "build": "20261222z",
-  "updated_at": "2026-12-22T11:31:36Z",
+  "build": "20261222y",
+  "updated_at": "2026-12-22T11:34:00Z",
   "note": "bump build here AND in index.html data-build on every publish"
 }

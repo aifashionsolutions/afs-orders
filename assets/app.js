@@ -915,15 +915,45 @@ function renderRequests(list) {
             note.type = 'text';
             note.className = 'req-note';
             note.placeholder = 'ملاحظة التعديل (اختياري)';
+            var noteHint = document.createElement('p');
+            noteHint.className = 'caption';
+            noteHint.textContent = 'كل ملاحظة بتتضاف للي قبلها — مش بتستبدلها.';
             var redo = document.createElement('button');
             redo.className = 'btn ghost small';
             redo.type = 'button';
             redo.textContent = 'أعِد التنفيذ';
-            redo.addEventListener('click', function () { redoRequest(req.requestId, note.value); });
+            var ask = document.createElement('div');
+            ask.className = 'req-confirm';
+            ask.hidden = true;
+            var askText = document.createElement('p');
+            askText.className = 'req-confirm-text';
+            askText.textContent = 'مفيش ملاحظة — المصور مش هيعرف يعدل إيه. تكمل من غير ملاحظة؟';
+            var askRow = document.createElement('div');
+            askRow.className = 'req-actions';
+            var askWrite = document.createElement('button');
+            askWrite.className = 'btn ghost small';
+            askWrite.type = 'button';
+            askWrite.textContent = 'أكتب ملاحظة';
+            askWrite.addEventListener('click', function () { ask.hidden = true; note.focus(); });
+            var askGo = document.createElement('button');
+            askGo.className = 'btn primary small';
+            askGo.type = 'button';
+            askGo.textContent = 'كمّل من غير ملاحظة';
+            askGo.addEventListener('click', function () { ask.hidden = true; redoRequest(req.requestId, ''); });
+            askRow.appendChild(askWrite);
+            askRow.appendChild(askGo);
+            ask.appendChild(askText);
+            ask.appendChild(askRow);
+            redo.addEventListener('click', function () {
+                if (!norm(note.value || '')) { ask.hidden = false; return; }
+                redoRequest(req.requestId, note.value);
+            });
             acts.appendChild(ok);
             acts.appendChild(redo);
             card.appendChild(note);
+            card.appendChild(noteHint);
             card.appendChild(acts);
+            card.appendChild(ask);
         }
 
         var mine = (helpList || []).filter(function (h) { return String(h.requestId || '') === String(req.requestId); });
