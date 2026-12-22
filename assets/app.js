@@ -1,7 +1,16 @@
 /* Al Fashion Solutions — صفحة طلب تصوير طقم (نسخة ستاتيك) */
 
 // جسر الطلبات (Google Apps Script).
-var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwGEPzV9Nc4IzTK-_fFe41f0Xa0Jbd6iqVaSdDkEcKC1OtkDryNXliFlBGqAv_6Wr9t/exec';
+var ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbylo-eiIiCl825eyEeH8pUEx6WTSwHr3AvDzmMAFZXNET_qM98T-pzJ-i7kiAnLjTz_/exec';
+// المؤشر على GitHub Pages: بيخلّي نشر الجسر الجديد يوصل للصفحة من غير تعديل الكود.
+(function () {
+    try {
+        fetch('bridge.json?_t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (j && j.exec && /^https:\/\/script\.google\.com\//.test(j.exec)) { ORDER_ENDPOINT = j.exec; } })
+            .catch(function () {});
+    } catch (e) {}
+})();
 
 // قائمة احتياطية محلية لو الإرسال مش متاح.
 var CLIENTS = [
