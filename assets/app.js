@@ -1486,3 +1486,21 @@ if (saved && saved.name) {
 setInterval(function () {
     if (clientCode && currentTab === 'orders') { loadRequests(); }
 }, 30000);
+
+/* ===== فحص الإصدار: يمنع كاش GitHub Pages ===== */
+var PAGE_BUILD = document.documentElement.getAttribute('data-build') || '';
+function afsVersionCheck() {
+    if (!PAGE_BUILD) { return; }
+    fetch('version.json?_t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (v) {
+            if (!v || !v.build || v.build === PAGE_BUILD) { return; }
+            var key = 'afs.reload.' + v.build;
+            try { if (sessionStorage.getItem(key)) { return; } sessionStorage.setItem(key, '1'); } catch (e) {}
+            location.replace(location.pathname + '?_r=' + Date.now() + (location.hash || ''));
+        })
+        .catch(function () {});
+}
+setInterval(afsVersionCheck, 60000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { afsVersionCheck(); } });
+afsVersionCheck();
