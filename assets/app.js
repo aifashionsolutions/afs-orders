@@ -1078,23 +1078,12 @@ function loadPostersBatch() {
 }
 
 function lazyPoster(img, requestId) {
-    var load = function () {
-        loadPostersBatch().then(function (map) {
-            var hit = map && map[requestId];
-            if (hit) { img.src = hit; return; }
-            fetchPosterData(requestId, 'thumb').then(function (dataUrl) { if (dataUrl) { img.src = dataUrl; } });
-        });
-    };
-    var fired = false;
-    var loadOnce = function () { if (fired) { return; } fired = true; load(); };
-    if (!('IntersectionObserver' in window)) { loadOnce(); return; }
-    var io = new IntersectionObserver(function (entries) {
-        for (var i = 0; i < entries.length; i += 1) {
-            if (entries[i].isIntersecting) { io.disconnect(); loadOnce(); return; }
-        }
-    }, { rootMargin: '400px' });
-    io.observe(img);
-    setTimeout(function () { if (!img.getAttribute('src')) { loadOnce(); } }, 1200);
+    // نداء واحد لكل الصور (?posters=1) وبعدها توزيع؛ مفيش لازي-لودنج لكل صورة.
+    loadPostersBatch().then(function (map) {
+        var hit = map && map[requestId];
+        if (hit) { img.src = hit; return; }
+        fetchPosterData(requestId, 'thumb').then(function (dataUrl) { if (dataUrl) { img.src = dataUrl; } });
+    });
 }
 
 // تحميل نسخة التنزيل مع نسبة تقدّم (XHR عشان نقدر نقرا lengthComputable).
