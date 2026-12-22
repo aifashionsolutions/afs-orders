@@ -1200,6 +1200,12 @@ function startCountdown(requestId) {
     var n = cdNode();
     if (!n) { return; }
     n.hidden = false;
+    n.style.background = '#fff7e6';
+    n.style.borderColor = '#f0d9a8';
+    var t0 = document.getElementById('cd-title');
+    if (t0) { t0.style.color = ''; }
+    var s0 = document.getElementById('cd-sub');
+    if (s0) { s0.style.color = ''; }
     cdState = { id: requestId || '', start: Date.now(), tick: null, poll: null };
     function paint() {
         if (!cdState) { return; }
