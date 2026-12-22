@@ -242,7 +242,7 @@ function signIn() {
                         el('login-error').textContent = 'الكود أرقام وحروف إنجليزي بس';
                         showRefresh(false);
                     } else if (reason === 'notfound') {
-                        el('login-error').textContent = 'الكود لسه بيتفعّل — جرّب بعد دقيقة.';
+                        el('login-error').textContent = 'الكود اللي كتبته مش موجود — راجع الحروف والأرقام وجرّب تاني.';
                         showRefresh(true);
                     } else {
                         el('login-error').textContent = 'الكود مش مظبوط. كلّم المصور لو الكود مش معاك.';
