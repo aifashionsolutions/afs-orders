@@ -674,11 +674,78 @@ function zipStore(files) {
     return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
 }
 
+var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+var lastKnownEmail = '';
+
+function clientEmailKey() { return 'afs_email::' + (clientCode || ''); }
+
+function knownEmail() {
+    var stored = '';
+    try { stored = String(localStorage.getItem(clientEmailKey()) || '').trim().toLowerCase(); } catch (e) {}
+    if (EMAIL_RE.test(stored)) { return stored; }
+    var typed = norm(el('in-email') ? el('in-email').value : '').toLowerCase();
+    if (EMAIL_RE.test(typed)) { return typed; }
+    if (lastKnownEmail && EMAIL_RE.test(lastKnownEmail)) { return lastKnownEmail; }
+    return '';
+}
+
+function rememberEmail(v) {
+    var em = String(v || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(em)) { return ''; }
+    lastKnownEmail = em;
+    try { localStorage.setItem(clientEmailKey(), em); } catch (e) {}
+    return em;
+}
+
+function requireEmailThen(cb) {
+    var em = knownEmail();
+    if (em) { cb(em); return; }
+    openEmailModal(function (value) { cb(value); });
+}
+
+function openEmailModal(onOk) {
+    var box = el('email-modal'), input = el('email-modal-input'), err = el('email-modal-err');
+    var goBtn = el('email-modal-go'), cancelBtn = el('email-modal-cancel');
+    if (!box || !input || !goBtn || !cancelBtn) { return; }
+    input.value = norm(el('in-email') ? el('in-email').value : '');
+    err.hidden = true;
+    box.hidden = false;
+    setDashStatus('محتاجين إيميلك قبل التحميل.', 'wait');
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
+    function cleanup() {
+        box.hidden = true;
+        goBtn.removeEventListener('click', go);
+        cancelBtn.removeEventListener('click', cancel);
+        input.removeEventListener('keydown', onKey);
+        box.removeEventListener('click', onBackdrop);
+    }
+    function go() {
+        var em = rememberEmail(input.value);
+        if (!em) { err.hidden = false; try { input.focus(); } catch (e) {} return; }
+        cleanup();
+        onOk(em);
+    }
+    function cancel() {
+        cleanup();
+        setDashStatus('التحميل ما بدأش — محتاجين إيميلك الأول عشان نوصلك بالشغل والتعديلات.', 'bad');
+    }
+    function onKey(ev) { if (ev.key === 'Enter') { ev.preventDefault(); go(); } }
+    function onBackdrop(ev) { if (ev.target === box) { cancel(); } }
+    goBtn.addEventListener('click', go);
+    cancelBtn.addEventListener('click', cancel);
+    input.addEventListener('keydown', onKey);
+    box.addEventListener('click', onBackdrop);
+}
+
 function downloadAllApproved(list, button) {
     var ready = (list || []).filter(function (r) {
-        return String(r.status || '').toLowerCase() === 'approved' && r.poster_url && !r.email;
+        return String(r.status || '').toLowerCase() === 'approved' && r.poster_url;
     });
     if (!ready.length) { return; }
+    requireEmailThen(function (email) { downloadAllNow(ready, button, email); });
+}
+
+function downloadAllNow(ready, button, email) {
     button.disabled = true;
     setDashStatus('جاري تجهيز الصور…', 'wait');
     var out = [];
@@ -694,7 +761,7 @@ function downloadAllApproved(list, button) {
                 fetch(ORDER_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: r.requestId })
+                    body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: r.requestId, email: email })
                 }).catch(function () {});
             });
             refreshRemaining();
@@ -812,6 +879,7 @@ function renderRequests(list) {
         }
 
         var emailStatus = String(req.email_status || '').toLowerCase();
+        if (req.email) { lastKnownEmail = String(req.email).toLowerCase(); }
         var isPreview = st === 'preview' || st === 'ready';
 
         if (isPreview && req.poster_url) {
@@ -826,19 +894,13 @@ function renderRequests(list) {
         var line = document.createElement('p');
         line.className = 'req-hint';
         if (st === 'approved') {
-            if (req.email) {
-                line.textContent = emailStatus === 'sent'
-                    ? 'معتمد ومُرسل — الصورة اتبعتت على إيميلك.'
-                    : 'معتمد — جاري إرسال الصورة على إيميلك.';
-            } else if (req.poster_expired) {
+            if (req.poster_expired) {
                 line.textContent = 'انتهت مدة الصورة.';
             } else {
                 line.textContent = 'معتمد — نزّل الصورة.';
             }
         } else if (isPreview) {
-            line.textContent = req.email
-                ? 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تتبعت على إيميلك.'
-                : 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تنزّلها.';
+            line.textContent = 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تنزّلها.';
         } else if (st === 'delivered') {
             line.textContent = 'مُسلَّم.';
         } else {
@@ -846,14 +908,14 @@ function renderRequests(list) {
         }
         card.appendChild(line);
 
-        if (st === 'approved' && !req.email && req.poster_expired) {
+        if (st === 'approved' && req.poster_expired) {
             var expNote = document.createElement('p');
             expNote.className = 'req-hint';
             expNote.textContent = 'الصورة اتشالت بعد المدة — كلّم المصور لو محتاجها.';
             card.appendChild(expNote);
         }
 
-        if (st === 'approved' && !req.email && !req.poster_expired) {
+        if (st === 'approved' && !req.poster_expired) {
             var dlRow = document.createElement('div');
             dlRow.className = 'req-actions dl-row';
             var dlBtn = document.createElement('button');
@@ -863,6 +925,8 @@ function renderRequests(list) {
             if (!prefetchedOne) { prefetchedOne = true; prefetchLatestDownload(req.requestId); }
             dlBtn.addEventListener('click', function () {
                 if (dlBtn.disabled) { return; }
+                requireEmailThen(function (email) {
+                
                 dlBtn.disabled = true;
                 dlBtn.classList.add('busy');
                 dlBtn.textContent = 'جاري التجهيز…';
@@ -879,7 +943,7 @@ function renderRequests(list) {
                     fetch(ORDER_ENDPOINT, {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: req.requestId })
+                        body: JSON.stringify({ type: 'mark_downloaded', client_code: clientCode, requestId: req.requestId, email: email })
                     }).then(function (r) { return r.json(); })
                       .then(function (json) {
                           // الجسر بيرجّع used/charged مش remaining — بننقص فورًا وبعدها نتأكد من stats.
@@ -891,6 +955,7 @@ function renderRequests(list) {
                       })
                       .catch(function () { setDashStatus('تم التحميل.', 'good'); });
                 });
+                            });
             });
             dlRow.appendChild(dlBtn);
             card.appendChild(dlRow);

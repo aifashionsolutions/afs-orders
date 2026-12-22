@@ -238,3 +238,14 @@ h1, h2, h3 { letter-spacing: 0; }
     animation: afs-spin 0.8s linear infinite;
 }
 @keyframes afs-spin { to { transform: rotate(360deg); } }
+
+/* إيميل إلزامي وقت التحميل (build zf) */
+.modal-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--brand-gold);
+  border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.modal-title { margin: 0; font-size: 17px; }
+.modal-text { margin: 0; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.modal-card input { font: inherit; padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 10px; text-align: left; }
+.modal-err { margin: 0; font-size: 13px; color: #8A1F1F; }
+.modal-err[hidden] { display: none; }
+.modal-actions { display: flex; gap: 8px; }
+.modal-actions .btn { flex: 1; }

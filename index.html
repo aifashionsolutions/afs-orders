@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-build="20261222ze">
+<html lang="ar" dir="rtl" data-build="20261222zf">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -178,7 +178,19 @@
     <img id="poster-modal-img" src="" alt="">
     <button class="modal-close" type="button" id="poster-modal-close">إغلاق</button>
   </div>
+  <div class="modal" id="email-modal" hidden>
+    <div class="modal-card">
+      <h3 class="modal-title">إيميلك قبل التحميل</h3>
+      <p class="modal-text">محتاجين إيميل صحيح قبل ما التحميل يبدأ — عشان نوصلك بالشغل وأي تعديلات عليه.</p>
+      <input id="email-modal-input" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com">
+      <p class="modal-err" id="email-modal-err" hidden>اكتب إيميل صحيح.</p>
+      <div class="modal-actions">
+        <button class="btn primary" type="button" id="email-modal-go">كمّل التحميل</button>
+        <button class="btn ghost" type="button" id="email-modal-cancel">إلغاء</button>
+      </div>
+    </div>
+  </div>
 </main>
-<script src="assets/app.js?v=20261222ze"></script>
+<script src="assets/app.js?v=20261222zf"></script>
 </body>
 </html>
