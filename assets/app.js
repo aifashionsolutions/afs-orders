@@ -900,7 +900,9 @@ function renderRequests(list) {
                 line.textContent = 'معتمد — نزّل الصورة.';
             }
         } else if (isPreview) {
-            line.textContent = 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تنزّلها.';
+            line.textContent = req.poster_expired
+                ? 'انتهت مدة الصورة — كلّم المصور لو محتاجها.'
+                : 'جاهز للمعاينة — راجع الصورة، واعتمدها عشان تنزّلها.';
         } else if (st === 'delivered') {
             line.textContent = 'مُسلَّم.';
         } else {
