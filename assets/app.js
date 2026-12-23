@@ -1024,7 +1024,7 @@ function renderRequests(list) {
                 if (!norm(note.value || '')) { ask.hidden = false; return; }
                 redoRequest(req.requestId, note.value);
             });
-            acts.appendChild(ok);
+            if (!req.poster_expired) { acts.appendChild(ok); }
             acts.appendChild(redo);
             card.appendChild(note);
             card.appendChild(noteHint);
