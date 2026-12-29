@@ -241,7 +241,10 @@ function signIn() {
                 el('btn-login').disabled = false;
                 if (!json || json.ok === false) {
                     var reason = (json && json.reason) || '';
-                    if (reason === 'ratelimited') {
+                    if (reason === 'busy') {
+                        el('login-error').textContent = 'السيرفر مشغول دلوقتي — حاول بعد ' + ((json && json.retry_in) || 15) + ' ثانية.';
+                        showRefresh(false);
+                    } else if (reason === 'ratelimited') {
                         el('login-error').textContent = 'محاولات كتير — استنى ١٠ دقايق وجرّب تاني.';
                         showRefresh(false);
                     } else if (reason === 'locked') {
@@ -1480,6 +1483,11 @@ function submitRequest() {
               sending = false;
               el('btn-send').disabled = false;
               if (!json || json.ok === false) {
+                  if (json && json.reason === 'busy') {
+                      setStatus('السيرفر مشغول دلوقتي — طلبك ما اتبعتش. حاول بعد ' + (json.retry_in || 15) + ' ثانية.', 'bad');
+                      switchTab('new');
+                      return;
+                  }
                   var text = errorText(json);
                   if (isOutOfBalance(text, json)) { setStatus('رصيدك خلص — الطلب ما اتبعتش.', 'bad'); }
                   else if (isAuthError(text)) { setStatus('الكود مش مقبول دلوقتي. اطلع وادخل تاني.', 'bad'); }
